@@ -16,6 +16,7 @@ export function downloadBlob(blob, filename) {
   }, 200);
 }
 
+
 export function exportSTLFromScene(carGroup, filename = 'GTR_R35_GT3_RacingKit.stl') {
   if (!carGroup) return;
   const exporter = new STLExporter();
