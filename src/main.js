@@ -16,6 +16,7 @@ let state = { ...PRESETS.gt3_sepang.params };
 let activePresetId = 'gt3_sepang';
 let refResult = null; // Rujukan A yang dikunci
 let vizOptions = {
+  transparentBody: true,
   showCpMap: true,
   showStreamlines: true,
   showVectors: true
@@ -256,6 +257,11 @@ document.querySelectorAll('.cam-btn').forEach((btn) => {
     viewer.setCameraPreset(btn.dataset.cam);
   };
 });
+
+document.getElementById('chk-transparent').onchange = (e) => {
+  vizOptions.transparentBody = e.target.checked;
+  if (lastResult) viewer.updateCar(lastResult, vizOptions);
+};
 
 document.getElementById('chk-section').onchange = (e) => {
   viewer.setSectionView(e.target.checked);

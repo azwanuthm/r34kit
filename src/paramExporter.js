@@ -435,7 +435,7 @@ export function exportLearningReportHTML(res) {
 <body>
   <div class="hero">
     <button class="print-btn" onclick="window.print()">Cetak / Simpan PDF</button>
-    <h1>Laporan Kejuruteraan Aerodinamik Kereta GT3 &amp; Panduan Pembelajaran CFD</h1>
+    <h1>Laporan Kejuruteraan &amp; Analisis Fizik Aerodinamik Kereta GT3</h1>
     <p class="meta">Dijana pada: ${new Date().toLocaleString('ms-MY')} &nbsp;|&nbsp; Platform: <strong>${CAR_SPECS.name}</strong> &nbsp;|&nbsp; Kod: <strong>${cfgCode}</strong> &nbsp;|&nbsp; V<sub>∞</sub> = ${p.speedKmh} km/j (${res.speedMs.toFixed(1)} m/s)</p>
   </div>
 
@@ -607,43 +607,79 @@ export function exportLearningReportHTML(res) {
     ? '<div class="ok-box">✓ Reka Bentuk Seimbang — Semua permukaan kawalan, ketinggian dinamik, dan imbangan CoP berada dalam julat operasi selamat GT3.</div>'
     : res.warnings.map((w) => `<div class="${w.level === 'danger' ? 'err-box' : 'warn-box'}">${w.title}: ${w.msg}</div>`).join('')}
 
-  <!-- BAHAGIAN 6 & 7: ANDAIAN, LIMITASI & PANDUAN CFD -->
-  <h2 class="page-break">6. Model Matematik, Andaian Fizikal &amp; Limitasi</h2>
-  <div class="study-box">
-    <p><strong>Enjin Kuasi-3D Berganding v4:</strong> Menggabungkan integrasi <strong>16-Stesen Rear Wing</strong> (<em>Lifting-Line</em> + <em>Cabin Wake</em> + <em>Endplate</em>), saluran <strong>1D Venturi Diffuser</strong> dengan model pemisahan aliran, korelasi <em>Ground Effect</em> &amp; <em>Wheel Wake</em>, gelung 6-iterasi <strong>Aero–Suspensi</strong>, pecahan <em>Cooling Drag</em>, dan <strong>Kepekaan Beban Tayar</strong> (μ<sub>eff</sub>).</p>
-    <ul>
-      <li><strong>Perbezaan Lazim vs CFD 3D RANS (10%–20%):</strong> Model kuasi-3D tidak menyelesaikan pusaran 3D penuh daripada gerbang roda berputar (<em>wheelhouse ventilation</em>), aliran dalaman ruang enjin RB26, atau interaksi gelora tak mantap (<em>unsteady vortex shedding</em>).</li>
-      <li><strong>Nilai Pedagogi:</strong> Perbezaan 10%–20% antara ramalan analitikal ini dengan simulasi SolidWorks Flow Simulation / ANSYS Fluent ialah bahan perbincangan kritikal yang perlu dianalisis oleh pelajar dalam laporan makmal.</li>
-    </ul>
-  </div>
-
-  <h2>7. Panduan Persediaan Simulasi CFD Automotif (SolidWorks / ANSYS)</h2>
-  <ol>
-    <li><strong>Import Multi-Body (.STEP):</strong> Eksport <em>STEP: Multi-Body CFD</em> untuk mendapatkan jasad Kereta, Kit Aero, dan Domain Terowong Angin dalam unit <strong>mm</strong>.</li>
-    <li><strong>Syarat Sempadan Moving Ground (Kritikal!):</strong> Tetapkan lantai terowong angin (Y = 0) sebagai dinding bergerak pada halaju sama dengan aliran masuk (<strong>V<sub>ground</sub> = ${res.speedMs.toFixed(1)} m/s</strong>) supaya lapisan sempadan palsu tidak mencekik aliran bawah kereta.</li>
-    <li><strong>Rotating Wheels (MRF / Moving Wall):</strong> Tetapkan halaju sudut keempat-empat roda <strong>ω = V / R<sub>tayar</sub> = ${(res.speedMs / 0.335).toFixed(1)} rad/s</strong> (R = 335 mm) bagi mensimulasikan <em>tire squirt</em> dan <em>wheel wake</em> sebenar.</li>
-    <li><strong>Model Gelora &amp; Mesh:</strong> Gunakan model <strong>k-ω SST</strong> (terbaik untuk meramal pemisahan aliran dalam <em>rear diffuser</em> dan bahagian bawah <em>rear wing</em>) dengan lapisan prisma (<em>inflation layers</em>) <strong>y+ ≈ 1–5</strong> pada permukaan sayap dan diffuser.</li>
-    <li><strong>Matlamat (Goals):</strong> Rekod <em>Surface Goals</em> bagi <strong>Force (-Y) [Downforce]</strong>, <strong>Force (+X) [Drag]</strong>, dan <strong>Moment (Z)</strong> untuk mengira kedudukan <em>CoP</em> sebenar daripada CFD.</li>
-  </ol>
-
-  <!-- BAHAGIAN 8: PENGESAHAN & SOALAN REFLEKSI -->
-  <h2>8. Jadual Pengesahan &amp; Soalan Refleksi Laporan Makmal</h2>
+  <!-- BAHAGIAN 6: ANDAIAN PENGIRAAN, PEMALAR FIZIKAL & LIMITASI MODEL -->
+  <h2 class="page-break">6. Andaian Pengiraan, Pemalar Fizikal &amp; Limitasi Model</h2>
+  <p class="bridge">Setiap ramalan daya, mampatan suspensi, dan prestasi litar dalam laporan ini dikira secara berangka berdasarkan set andaian kejuruteraan dan pemalar fizikal di bawah:</p>
   <table>
-    <tr><th>Metrik Prestasi (${p.speedKmh} km/j)</th><th>Ramalan Enjin Webapp</th><th>Keputusan CFD 3D</th><th>Perbezaan (%) &amp; Punca Fizikal</th></tr>
-    <tr><td>Total Downforce (N / kgf)</td><td>${res.totalDownforce.toFixed(0)} N (${res.downforceKgf.toFixed(0)} kgf)</td><td></td><td></td></tr>
-    <tr><td>Total Drag (N) &amp; C<sub>D</sub></td><td>${res.totalDrag.toFixed(0)} N (C<sub>D</sub> = ${res.totalCd.toFixed(3)})</td><td></td><td></td></tr>
-    <tr><td>Nisbah Kecekapan (L/D)</td><td>${res.ldRatio.toFixed(2)}</td><td></td><td></td></tr>
-    <tr><td>Aero Balance (% Hadapan)</td><td>${res.aeroBalanceFrontPct.toFixed(1)}% F</td><td></td><td></td></tr>
+    <tr><th style="width:24%">Kategori</th><th style="width:32%">Parameter / Andaian</th><th style="width:20%">Nilai Digunakan</th><th style="width:24%">Peranan dalam Enjin Fizik</th></tr>
+    <tr>
+      <td rowspan="4"><strong>Suspensi &amp; Casis</strong></td>
+      <td>Kekakuan Spring Gandar Hadapan (k<sub>f</sub>)</td>
+      <td><strong>195,000 N/m</strong> (195 N/mm)</td>
+      <td>Mengira mampatan hadapan &amp; <em>nose dive</em> semasa brek</td>
+    </tr>
+    <tr>
+      <td>Kekakuan Spring Gandar Belakang (k<sub>r</sub>)</td>
+      <td><strong>185,000 N/m</strong> (185 N/mm)</td>
+      <td>Mengira mampatan belakang &amp; sudut <em>rake</em> dinamik</td>
+    </tr>
+    <tr>
+      <td>Jisim Kereta &amp; Agihan Berat (CoG)</td>
+      <td><strong>1,350 kg</strong> (53% F : 47% R)</td>
+      <td>Rujukan kestabilan <em>CoG</em> (47% WB) vs <em>CoP</em></td>
+    </tr>
+    <tr>
+      <td>Wheelbase, Tinggi CoG &amp; Bump Stop</td>
+      <td><strong>2,780 mm</strong> | 0.44 m | Min 22 mm</td>
+      <td>Pemindahan berat brek &amp; had mampatan fizikal</td>
+    </tr>
+    <tr>
+      <td rowspan="3"><strong>Tayar &amp; Kuasa</strong></td>
+      <td>Geseran Tayar Slick &amp; Load Sensitivity</td>
+      <td><strong>μ<sub>0</sub> = 1.46</strong> | k<sub>μ</sub> = 1.4×10<sup>-5</sup> /N</td>
+      <td>Menghasilkan pulangan menyusut pada Daya-G selekoh</td>
+    </tr>
+    <tr>
+      <td>Kuasa Enjin &amp; Kecekapan Transmisi</td>
+      <td><strong>405 kW</strong> (550 PS) | η = 88%</td>
+      <td>Kiraan <em>V<sub>max</sub></em> melalui kaedah berangka <em>Bisection</em></td>
+    </tr>
+    <tr>
+      <td>Pekali Rintangan Golekan (C<sub>rr</sub>)</td>
+      <td><strong>0.015</strong></td>
+      <td>Rintangan tayar meningkat selari dengan <em>downforce</em></td>
+    </tr>
+    <tr>
+      <td rowspan="3"><strong>Udara &amp; Badan Asas</strong></td>
+      <td>Sifat Udara (Aras Laut, 15°C)</td>
+      <td><strong>ρ = 1.225 kg/m³</strong> | ν = 1.48×10<sup>-5</sup></td>
+      <td>Tekanan dinamik <em>q = ½ρV²</em> &amp; Nombor Reynolds</td>
+    </tr>
+    <tr>
+      <td>Luas Hadapan &amp; Lift Badan Asas</td>
+      <td><strong>A<sub>ref</sub> = 2.12 m²</strong> | C<sub>DF0</sub> = -0.05</td>
+      <td>Badan asas R34 menjana sedikit <em>lift</em> tanpa kit</td>
+    </tr>
+    <tr>
+      <td>Pecahan Seretan Badan Asas (C<sub>d0</sub> = 0.270)</td>
+      <td>Form <strong>0.175</strong> · Geseran <strong>0.055</strong> · Sejuk <strong>0.040</strong></td>
+      <td>Mengambil kira seretan <em>intercooler</em> &amp; radiator</td>
+    </tr>
+    <tr>
+      <td rowspan="2"><strong>Lengan Momen &amp; Had</strong></td>
+      <td>Kedudukan Komponen (x / Wheelbase)</td>
+      <td>Spl <strong>-0.22</strong> · Can <strong>-0.18</strong> · Diff <strong>+0.78</strong> · Wing <strong>+1.24</strong></td>
+      <td>Menentukan agihan beban gandar &amp; kedudukan <em>CoP</em></td>
+    </tr>
+    <tr>
+      <td>Ambang Kritikal Aliran</td>
+      <td>Choking <strong>&lt;38 mm</strong> | Diffuser Stall <strong>&gt;13.2–15°</strong></td>
+      <td>Mencetuskan amaran <em>choking/porpoising</em> &amp; pemisahan aliran</td>
+    </tr>
   </table>
-  <div class="study-box" style="margin-top:10px;">
-    <h3>Soalan Panduan Perbincangan Pelajar</h3>
-    <ol>
-      <li>Merujuk <strong>Graf 1 (Profil C<sub>p</sub>)</strong>, mengapakah puncak sedutan berlaku tepat di bawah <em>Front Splitter</em> dan di tekak <em>Rear Diffuser</em>, dan apakah yang berlaku apabila sudut diffuser melepasi ~14.5°?</li>
-      <li>Merujuk <strong>Graf 2</strong> dan <strong>Jadual 16-Stesen Rear Wing</strong>, terangkan kesan <em>Cabin Wake</em> di bahagian tengah sayap serta bagaimana menaikkan tinggi <em>pylon</em> atau membesarkan <em>endplate</em> mengubah taburan beban tersebut.</li>
-      <li>Merujuk <strong>Graf 3 (Speed Sweep)</strong>, terangkan hubungan kuadratik daya aerodinamik dengan kelajuan dan mengapa mampatan spring suspensi boleh mencetuskan <em>choking</em> atau <em>porpoising</em> pada kelajuan &gt;250 km/j.</li>
-      <li>Merujuk jadual <strong>What-If Trade-Off</strong>, terangkan apakah risiko keselamatan yang berlaku jika pemandu terlupa menutup <strong>DRS</strong> sebelum memasuki selekoh laju (rujuk pergerakan <em>CoP</em> berbanding <em>CoG</em>).</li>
-      <li><strong>Justifikasi Niat Reka Bentuk:</strong> Berdasarkan <em>Audit Fizik</em> (Bahagian 5) dan hasil CFD 3D anda, adakah pakej aerodinamik R34 GT3 ini berjaya mencapai misi litar yang disasarkan? Cadangkan 2 pengubahsuaian parameter yang berasas.</li>
-    </ol>
+
+  <div class="study-box">
+    <p><strong>Ringkasan Model &amp; Limitasi (Kejujuran Kejuruteraan):</strong> Enjin Kuasi-3D Berganding ini menggabungkan <strong>16-Stesen Rear Wing</strong> (<em>Lifting-Line</em> + <em>Cabin Wake</em> + <em>Endplate</em>), saluran <strong>1D Venturi Diffuser</strong>, korelasi <em>Ground Effect</em> &amp; <em>Wheel Wake</em>, serta 6-iterasi gandingan <strong>Aero–Suspensi</strong>. Berbanding ujian terowong angin fizikal atau CFD 3D RANS penuh, perbezaan sekitar <strong>10%–20%</strong> adalah normal kerana kesan pusaran tayar 3D penuh, ruang enjin, dan gelora tak mantap dipermudahkan dalam model analitikal masa nyata.</p>
   </div>
 
   <!-- LAMPIRAN AKHIR (ACCORDION): DO & DON'T / SALAH VS. BETUL -->
@@ -688,5 +724,5 @@ export function exportLearningReportHTML(res) {
 </body>
 </html>`;
 
-  downloadBlob(new Blob([html], { type: 'text/html;charset=utf-8' }), `Laporan_CFD_${cfgCode}.html`);
+  downloadBlob(new Blob([html], { type: 'text/html;charset=utf-8' }), `Laporan_Aero_${cfgCode}.html`);
 }

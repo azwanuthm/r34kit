@@ -150,17 +150,33 @@ export function buildCarAssembly(aeroResult, vizOptions, clippingPlanes) {
   // =========================================================================
   // PALET WARNA: BADAN STATIK PUTIH-PERAK CAD VS CONTROL SURFACES KONTRAS TINGGI
   // =========================================================================
+  const isGhost = vizOptions.transparentBody !== false; // Lalai: Badan Lutsinar (X-Ray) supaya Diffuser & Splitter jelas
+
   const matBodyStatic = new THREE.MeshStandardMaterial({
-    color: 0xE2E8F0,
-    metalness: 0.22,
-    roughness: 0.30,
+    color: isGhost ? 0xCBD5E1 : 0xE2E8F0,
+    metalness: isGhost ? 0.10 : 0.22,
+    roughness: isGhost ? 0.25 : 0.30,
+    transparent: isGhost,
+    opacity: isGhost ? 0.24 : 1.0,
+    depthWrite: !isGhost,
     clippingPlanes,
-    clipShadows: true
+    clipShadows: !isGhost
   });
   const matTrimDark = new THREE.MeshStandardMaterial({
     color: 0x1E293B,
     metalness: 0.18,
     roughness: 0.60,
+    transparent: isGhost,
+    opacity: isGhost ? 0.35 : 1.0,
+    depthWrite: !isGhost,
+    clippingPlanes
+  });
+  const matInnerTub = new THREE.MeshStandardMaterial({
+    color: 0x334155,
+    roughness: 0.7,
+    transparent: isGhost,
+    opacity: isGhost ? 0.08 : 1.0,
+    depthWrite: !isGhost,
     clippingPlanes
   });
   const matGlass = new THREE.MeshStandardMaterial({
@@ -168,7 +184,8 @@ export function buildCarAssembly(aeroResult, vizOptions, clippingPlanes) {
     metalness: 0.80,
     roughness: 0.10,
     transparent: true,
-    opacity: 0.88,
+    opacity: isGhost ? 0.26 : 0.88,
+    depthWrite: !isGhost,
     clippingPlanes
   });
   const matTire = new THREE.MeshStandardMaterial({
@@ -279,13 +296,13 @@ export function buildCarAssembly(aeroResult, vizOptions, clippingPlanes) {
   });
   lowerGeo.translate(0, 0, -lowerW / 2);
   const lowerMesh = new THREE.Mesh(lowerGeo, matBodyStatic);
-  lowerMesh.castShadow = true;
+  lowerMesh.castShadow = !isGhost;
   lowerMesh.receiveShadow = true;
   addCadEdges(lowerMesh, 20, 0x334155, 0.75, clippingPlanes);
   chassisGroup.add(lowerMesh);
 
   // 1B. Teras Dalaman (Inner Chassis Tub) supaya ruang tayar tidak tembus ke sebelah sana
-  const innerTub = new THREE.Mesh(new THREE.BoxGeometry(3.75, 0.62, W - 0.72), matTrimDark);
+  const innerTub = new THREE.Mesh(new THREE.BoxGeometry(3.75, 0.62, W - 0.72), matInnerTub);
   innerTub.position.set(0.0, 0.36, 0);
   chassisGroup.add(innerTub);
 
@@ -308,7 +325,7 @@ export function buildCarAssembly(aeroResult, vizOptions, clippingPlanes) {
   });
   cabinGeo.translate(0, 0, -cabinW / 2);
   const cabinMesh = new THREE.Mesh(cabinGeo, matBodyStatic);
-  cabinMesh.castShadow = true;
+  cabinMesh.castShadow = !isGhost;
   addCadEdges(cabinMesh, 22, 0x334155, 0.75, clippingPlanes);
   chassisGroup.add(cabinMesh);
 
@@ -522,7 +539,8 @@ export function buildCarAssembly(aeroResult, vizOptions, clippingPlanes) {
     const epH = p.endplateSize === 'S' ? 0.14 : p.endplateSize === 'M' ? 0.24 : 0.34;
     const epL = chord * 1.35;
     [-span / 2 - 0.009, span / 2 + 0.009].forEach((zOff) => {
-      const ep = new THREE.Mesh(new THREE.BoxGeometry(epL, epH, 0.016), matTrimDark);
+      const matEndplateSolid = new THREE.MeshStandardMaterial({ color: 0x1E293B, metalness: 0.22, roughness: 0.45, clippingPlanes });
+      const ep = new THREE.Mesh(new THREE.BoxGeometry(epL, epH, 0.016), matEndplateSolid);
       ep.position.set(chord * 0.12, -epH * 0.15, zOff);
       ep.castShadow = true;
       addCadEdges(ep, 20, 0x0F172A, 0.8, clippingPlanes);
