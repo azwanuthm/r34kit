@@ -4,13 +4,14 @@ let replicadMod = null;
 
 async function initOpenCascade() {
   if (ocLoaded) return replicadMod;
-  const [ocInit, replicad] = await Promise.all([
-    import('replicad-opencascadejs'),
+  const [ocInit, wasmUrlMod, replicad] = await Promise.all([
+    import('replicad-opencascadejs/src/replicad_single.js'),
+    import('replicad-opencascadejs/src/replicad_single.wasm?url'),
     import('replicad')
   ]);
   const initFn = ocInit.default || ocInit;
   const OC = await initFn({
-    locateFile: (file) => new URL(`../node_modules/replicad-opencascadejs/src/${file}`, import.meta.url).href
+    locateFile: () => wasmUrlMod.default
   });
   replicad.setOC(OC);
   replicadMod = replicad;
