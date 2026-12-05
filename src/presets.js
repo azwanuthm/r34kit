@@ -1,24 +1,30 @@
-// Spesifikasi asas Nissan GT-R (R35) GT3 & 4 Pratetap Industri
+// Spesifikasi asas Nissan Skyline GT-R (R34) GT3 & 4 Pratetap Industri
 
 export const CAR_SPECS = {
-  name: 'Nissan GT-R (R35) — Gaya GT3',
-  length_mm: 4710,
-  width_mm: 1895,
-  height_mm: 1370,
+  name: 'Nissan Skyline GT-R (R34) — Gaya GT3',
+  codePrefix: 'R34-GT3',
+  length_mm: 4600,
+  width_mm: 1840,
+  height_mm: 1360,
   wheelbase_mm: 2780,
-  frontOverhang_mm: 980,
-  rearOverhang_mm: 950,
+  frontOverhang_mm: 920,
+  rearOverhang_mm: 900,
   frontalArea_m2: 2.12,
   mass_kg: 1350,
-  cogFrontRatio: 0.53,     // 53% berat hadapan, 47% belakang (enjin hadapan)
+  cogFrontRatio: 0.53,     // 53% berat hadapan, 47% belakang (enjin RB26 hadapan)
   cogHeight_m: 0.44,       // Ketinggian CoG kereta GT3
   enginePower_W: 405000,   // 550 PS (~405 kW)
   drivetrainEff: 0.88,
   rollingResistance: 0.015,
-  tireMu: 1.38,            // Pekali geseran tayar slick GT3
+  tireMu0: 1.46,           // Pekali geseran asas tayar slick GT3 (beban sifar)
+  tireLoadSens: 0.000014,  // Kepekaan beban tayar (pengurangan mu per Newton Fz)
   springFront_Nm: 195000,  // Kekakuan gandar hadapan (N/m)
   springRear_Nm: 185000,   // Kekakuan gandar belakang (N/m)
-  baseCd: 0.27,            // Seretan badan asas R35 tanpa kit
+  // Pecahan seretan badan asas (Jumlah baseCd = 0.270)
+  baseCdForm: 0.175,       // Seretan bentuk (pressure / wake drag)
+  baseCdFriction: 0.055,   // Seretan geseran kulit (skin friction)
+  baseCdCooling: 0.040,    // Seretan penyejukan (intercooler & radiator R34)
+  baseCd: 0.270,
   baseCdf: -0.05           // Lift ringan badan asas (negatif = lift)
 };
 
@@ -63,32 +69,27 @@ export const PRESETS = {
     id: 'gt3_sepang',
     label: 'GT3 Seimbang (Sepang)',
     badge: 'GT3 FIA',
-    desc: 'Konfigurasi seimbang untuk litar campuran selekoh laju dan laluan lurus panjang. Aero balance ~47% hadapan dengan nisbah L/D tinggi.',
+    desc: 'Konfigurasi seimbang untuk litar campuran selekoh laju dan laluan lurus panjang. Aero balance ~45% hadapan dengan nisbah L/D tinggi.',
     params: {
-      // Front Aero
-      splitterLength: 110,    // mm (0-180)
-      frontRideHeight: 68,    // mm (50-120)
-      canards: 1,             // 0=Tiada, 1=Tunggal, 2=Berganda
-      // Rear Diffuser
-      diffuserAngle: 11.5,    // deg (0-24)
-      diffuserLength: 580,    // mm (300-750)
-      diffuserStrakes: 4,     // 0, 2, 4, 6
-      rearRideHeight: 86,     // mm (60-140)
-      // Rear Wing
+      splitterLength: 110,
+      frontRideHeight: 68,
+      canards: 1,
+      diffuserAngle: 11.5,
+      diffuserLength: 580,
+      diffuserStrakes: 4,
+      rearRideHeight: 86,
       wingEnabled: true,
       wingProfile: 'naca4412',
-      wingSpan: 1760,         // mm (1400-1900)
-      wingChord: 300,         // mm (200-380)
-      wingAoA: 9.0,           // deg (0-24)
-      wingHeight: 240,        // mm (120-350)
-      endplateSize: 'M',      // S, M, L
-      // Control Surfaces
+      wingSpan: 1760,
+      wingChord: 300,
+      wingAoA: 9.0,
+      wingHeight: 240,
+      endplateSize: 'M',
       drsActive: false,
       airbrakeActive: false,
-      // Wind Tunnel / Track
-      speedKmh: 200,          // km/h (72-324)
-      yawDeg: 0.0,            // deg (-12 to +12)
-      brakingG: 0.0           // G (0 to 1.8)
+      speedKmh: 200,
+      yawDeg: 0.0,
+      brakingG: 0.0
     }
   },
   low_drag: {
@@ -149,7 +150,7 @@ export const PRESETS = {
     id: 'street_baseline',
     label: 'Jalanan (Baseline Tanpa Kit)',
     badge: 'Rujukan',
-    desc: 'Nissan GT-R R35 standard tanpa racing kit. Berguna untuk pelajar membandingkan lift semula jadi badan kereta dengan downforce kit lumba.',
+    desc: 'Nissan Skyline GT-R R34 standard tanpa racing kit. Berguna untuk pelajar membandingkan lift semula jadi badan kereta dengan downforce kit lumba.',
     params: {
       splitterLength: 0,
       frontRideHeight: 110,
@@ -178,7 +179,7 @@ export const TRACK_SCENARIOS = {
   straight: {
     id: 'straight',
     label: 'Lurus Laju',
-    desc: 'Kelajuan tinggi 260 km/j — menguji penalti drag dan mampatan suspensi pada kelajuan puncak.',
+    desc: 'Kelajuan tinggi 260 km/j — menguji penalti drag, mampatan suspensi, dan risiko porpoising pada kelajuan puncak.',
     speedKmh: 260,
     brakingG: 0.0,
     drsActive: false,
@@ -187,7 +188,7 @@ export const TRACK_SCENARIOS = {
   corner: {
     id: 'corner',
     label: 'Selekoh Laju',
-    desc: 'Selekoh 200 km/j — memerlukan keseimbangan CoP vs CoG yang stabil untuk mengelak oversteer.',
+    desc: 'Selekoh 200 km/j — memerlukan keseimbangan CoP vs CoG yang stabil untuk memaksimumkan cengkaman tayar.',
     speedKmh: 200,
     brakingG: 0.0,
     drsActive: false,

@@ -24,7 +24,7 @@ self.onmessage = async (e) => {
     self.postMessage({ status: 'progress', message: 'Memuatkan enjin CAD OpenCascade (WASM)...' });
     const { draw, makeBox, makeCompound } = await initOpenCascade();
 
-    self.postMessage({ status: 'progress', message: 'Membina geometri Multi-Body GT-R R35 GT3 (unit mm)...' });
+    self.postMessage({ status: 'progress', message: 'Membina geometri Multi-Body GT-R R34 GT3 (unit mm)...' });
 
     const W = 1895;
     const hf = params.frontRideHeight;
@@ -35,7 +35,7 @@ self.onmessage = async (e) => {
 
     const bodies = [];
 
-    // 1. JASAD BADAN UTAMA GT-R R35 (Profil sisi 2D di-extrude sepanjang lebar Z dalam mm)
+    // 1. JASAD BADAN UTAMA GT-R R34 (Profil sisi 2D di-extrude sepanjang lebar Z dalam mm)
     const bodyProfile = draw([-2320, hMid + 40])
       .lineTo([-2360, hMid + 240])
       .lineTo([-2220, hMid + 560])
@@ -138,7 +138,7 @@ self.onmessage = async (e) => {
     const buffer = await stepBlob.arrayBuffer();
 
     self.postMessage(
-      { status: 'done', buffer, filename: includeDomain ? 'GTR_R35_GT3_CFD_Domain.step' : 'GTR_R35_GT3_RacingKit.step' },
+      { status: 'done', buffer, filename: includeDomain ? 'GTR_R34_GT3_CFD_Domain.step' : 'GTR_R34_GT3_RacingKit.step' },
       [buffer]
     );
   } catch (err) {
