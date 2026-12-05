@@ -11,8 +11,8 @@
   },
   "dependencies": {
     "three": "^0.169.0",
-    "replicad": "^0.19.1",
-    "replicad-opencascadejs": "^0.19.1"
+    "replicad": "latest",
+    "replicad-opencascadejs": "latest"
   },
   "devDependencies": {
     "vite": "^5.4.10",
