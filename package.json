@@ -1,9 +1,9 @@
 {
   "name": "studio-cad-aero-kereta-gt3",
-  "version": "1.0.0",
+  "version": "1.8.0",
   "private": true,
   "type": "module",
-  "description": "Studio CAD 3D & Makmal Maya Aerodinamik Kereta GT3 (Gaya Nissan GT-R R35) dengan Enjin Fizik Berganding dan Eksport STEP/STL",
+  "description": "Studio CAD 3D & Makmal Maya Dinamik-Aerodinamik Nissan Skyline GT-R (R34) GT3 \u2014 Orkestra 5 Bidang (Aero, Suspensi/ARB, Tayar MF5.2, Brek & ATTESA AWD)",
   "scripts": {
     "dev": "vite",
     "build": "vite build",

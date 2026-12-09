@@ -1,21 +1,16 @@
-// Penjana Graf SVG Vektor 2D (Profil Tekanan Cp Bawah Lantai & Lengkung Trade-Off)
+// Penjana Graf SVG Vektor 2D v8 (Profil Cp, Trade-Off, Gradien Bawah-Kemudi Kus(V) & Bulatan Geseran 4 Tayar)
 
 export function renderCpProfileSVG(cpProfile, refCpProfile, isDiffuserStalled) {
-  const W = 280;
-  const H = 122;
+  const W = 280, H = 122;
   const padL = 32, padR = 10, padT = 16, padB = 22;
-  const plotW = W - padL - padR;
-  const plotH = H - padT - padB;
+  const plotW = W - padL - padR, plotH = H - padT - padB;
 
-  // Paksi Y: Cp dari +0.4 (atas) ke -2.0 (bawah) — sedutan ke bawah supaya intuitif!
-  const cpMax = 0.4;
-  const cpMin = -2.0;
+  const cpMax = 0.4, cpMin = -2.0;
   const xMap = (u) => padL + u * plotW;
   const yMap = (cp) => padT + ((cpMax - Math.max(cpMin, Math.min(cpMax, cp))) / (cpMax - cpMin)) * plotH;
 
   const toPath = (pts) => pts.map((pt, i) => `${i === 0 ? 'M' : 'L'}${xMap(pt.u).toFixed(1)},${yMap(pt.cp).toFixed(1)}`).join(' ');
   const yZero = yMap(0);
-
   const mainPath = toPath(cpProfile);
   const fillPath = `${mainPath} L${xMap(1).toFixed(1)},${yZero.toFixed(1)} L${xMap(0).toFixed(1)},${yZero.toFixed(1)} Z`;
   const refPath = refCpProfile ? toPath(refCpProfile) : '';
@@ -25,26 +20,17 @@ export function renderCpProfileSVG(cpProfile, refCpProfile, isDiffuserStalled) {
 
   return `
   <svg viewBox="0 0 ${W} ${H}" class="w-full h-auto select-none">
-    <!-- Zon Splitter & Diffuser -->
     <rect x="${padL}" y="${padT}" width="${plotW * 0.22}" height="${plotH}" fill="rgba(6,182,212,0.07)"/>
     <rect x="${padL + plotW * 0.72}" y="${padT}" width="${plotW * 0.28}" height="${plotH}" fill="rgba(139,92,246,0.08)"/>
-
-    <!-- Grid mendatar -->
     <line x1="${padL}" y1="${yZero}" x2="${W - padR}" y2="${yZero}" stroke="#94A3B8" stroke-dasharray="3,2" stroke-width="1"/>
     <line x1="${padL}" y1="${yMap(-1.0)}" x2="${W - padR}" y2="${yMap(-1.0)}" stroke="#E2E8F0" stroke-width="1"/>
     <line x1="${padL}" y1="${yMap(-2.0)}" x2="${W - padR}" y2="${yMap(-2.0)}" stroke="#E2E8F0" stroke-width="1"/>
-
-    <!-- Kawasan sedutan -->
     <path d="${fillPath}" fill="${fillCol}"/>
     ${refPath ? `<path d="${refPath}" fill="none" stroke="#9333EA" stroke-width="1.4" stroke-dasharray="4,2"/>` : ''}
     <path d="${mainPath}" fill="none" stroke="${strokeCol}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-
-    <!-- Label paksi Y -->
     <text x="${padL - 4}" y="${yZero + 3}" text-anchor="end" font-size="8.5" fill="#64748B">0.0</text>
     <text x="${padL - 4}" y="${yMap(-1.0) + 3}" text-anchor="end" font-size="8.5" fill="#64748B">-1.0</text>
     <text x="${padL - 4}" y="${yMap(-2.0) + 3}" text-anchor="end" font-size="8.5" fill="#64748B">-2.0</text>
-
-    <!-- Label paksi X -->
     <text x="${padL + plotW * 0.11}" y="${H - 6}" text-anchor="middle" font-size="8.5" font-weight="600" fill="#0891B2">Splitter</text>
     <text x="${padL + plotW * 0.47}" y="${H - 6}" text-anchor="middle" font-size="8.5" fill="#64748B">Lantai Rata</text>
     <text x="${padL + plotW * 0.86}" y="${H - 6}" text-anchor="middle" font-size="8.5" font-weight="600" fill="#7C3AED">Diffuser</text>
@@ -55,52 +41,145 @@ export function renderCpProfileSVG(cpProfile, refCpProfile, isDiffuserStalled) {
 }
 
 export function renderTradeoffSVG(curvePts, currentRes, refRes) {
-  const W = 280;
-  const H = 122;
+  const W = 280, H = 122;
   const padL = 34, padR = 12, padT = 16, padB = 22;
-  const plotW = W - padL - padR;
-  const plotH = H - padT - padB;
+  const plotW = W - padL - padR, plotH = H - padT - padB;
 
-  const vMin = 240, vMax = 335;
+  const vMin = 250, vMax = 355;
   const gMin = 1.25, gMax = 2.45;
-
   const xMap = (v) => padL + ((Math.max(vMin, Math.min(vMax, v)) - vMin) / (vMax - vMin)) * plotW;
   const yMap = (g) => padT + ((gMax - Math.max(gMin, Math.min(gMax, g))) / (gMax - gMin)) * plotH;
 
   const path = curvePts.map((pt, i) => `${i === 0 ? 'M' : 'L'}${xMap(pt.vMaxKmh).toFixed(1)},${yMap(pt.corneringG).toFixed(1)}`).join(' ');
-
   const cx = xMap(currentRes.vMaxKmh);
-  const cy = yMap(currentRes.corneringG);
+  const cy = yMap(currentRes.corneringG200);
 
   let refDot = '';
   if (refRes) {
-    const rx = xMap(refRes.vMaxKmh);
-    const ry = yMap(refRes.corneringG);
-    refDot = `<circle cx="${rx.toFixed(1)}" cy="${ry.toFixed(1)}" r="4.2" fill="#9333EA" stroke="#FFFFFF" stroke-width="1.5"/>`;
+    refDot = `<circle cx="${xMap(refRes.vMaxKmh).toFixed(1)}" cy="${yMap(refRes.corneringG200).toFixed(1)}" r="4.2" fill="#9333EA" stroke="#FFFFFF" stroke-width="1.5"/>`;
   }
 
   return `
   <svg viewBox="0 0 ${W} ${H}" class="w-full h-auto select-none">
-    <!-- Grid -->
     <line x1="${padL}" y1="${yMap(1.5)}" x2="${W - padR}" y2="${yMap(1.5)}" stroke="#E2E8F0" stroke-width="1"/>
     <line x1="${padL}" y1="${yMap(2.0)}" x2="${W - padR}" y2="${yMap(2.0)}" stroke="#E2E8F0" stroke-width="1"/>
-    <line x1="${xMap(260)}" y1="${padT}" x2="${xMap(260)}" y2="${H - padB}" stroke="#F1F5F9" stroke-width="1"/>
-    <line x1="${xMap(300)}" y1="${padT}" x2="${xMap(300)}" y2="${H - padB}" stroke="#F1F5F9" stroke-width="1"/>
-
-    <!-- Lengkung Trade-off (AoA 0..18 deg) -->
+    <line x1="${xMap(280)}" y1="${padT}" x2="${xMap(280)}" y2="${H - padB}" stroke="#F1F5F9" stroke-width="1"/>
+    <line x1="${xMap(320)}" y1="${padT}" x2="${xMap(320)}" y2="${H - padB}" stroke="#F1F5F9" stroke-width="1"/>
     <path d="${path}" fill="none" stroke="#94A3B8" stroke-width="1.8" stroke-dasharray="3,2"/>
-
-    <!-- Titik Rujukan A & Titik Operasi Semasa -->
     ${refDot}
     <circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="5" fill="#2563EB" stroke="#FFFFFF" stroke-width="1.8"/>
-
-    <!-- Label paksi -->
     <text x="${padL - 4}" y="${yMap(2.0) + 3}" text-anchor="end" font-size="8.5" fill="#64748B">2.0G</text>
     <text x="${padL - 4}" y="${yMap(1.5) + 3}" text-anchor="end" font-size="8.5" fill="#64748B">1.5G</text>
-    <text x="${xMap(260)}" y="${H - 6}" text-anchor="middle" font-size="8.5" fill="#64748B">260</text>
-    <text x="${xMap(300)}" y="${H - 6}" text-anchor="middle" font-size="8.5" fill="#64748B">300 km/j</text>
+    <text x="${xMap(280)}" y="${H - 6}" text-anchor="middle" font-size="8.5" fill="#64748B">280</text>
+    <text x="${xMap(320)}" y="${H - 6}" text-anchor="middle" font-size="8.5" fill="#64748B">320 km/j</text>
     <text x="${W - padR}" y="11" text-anchor="end" font-size="8.5" font-weight="600" fill="#2563EB">
-      ${currentRes.vMaxKmh.toFixed(0)} km/j · ${currentRes.corneringG.toFixed(2)} G
+      ${currentRes.vMaxKmh.toFixed(0)} km/j · ${currentRes.corneringG200.toFixed(2)} G
     </text>
+  </svg>`;
+}
+
+/**
+ * Plot Gradien Bawah-Kemudi K_us(V) merentasi 60 - 300 km/j (Fasa 1 v8)
+ * K_us > 0 = Understeer (Stabil) | K_us = 0 = Neutral Steer | K_us < 0 = Oversteer Aerodinamik!
+ */
+export function renderKusCurveSVG(kusCurve, refKusCurve, currentRes) {
+  const W = 280, H = 122;
+  const padL = 34, padR = 10, padT = 16, padB = 22;
+  const plotW = W - padL - padR, plotH = H - padT - padB;
+
+  const kMax = 0.85, kMin = -0.55;
+  const xMap = (v) => padL + ((Math.max(60, Math.min(300, v)) - 60) / 240) * plotW;
+  const yMap = (k) => padT + ((kMax - Math.max(kMin, Math.min(kMax, k))) / (kMax - kMin)) * plotH;
+
+  const yZero = yMap(0);
+  const toPath = (pts) => pts.map((pt, i) => `${i === 0 ? 'M' : 'L'}${xMap(pt.speedKmh).toFixed(1)},${yMap(pt.kus).toFixed(1)}`).join(' ');
+  const mainPath = toPath(kusCurve);
+  const refPath = refKusCurve ? toPath(refKusCurve) : '';
+
+  const isOS = currentRes.kusCurrent < 0;
+  const lineCol = isOS ? '#EF4444' : '#059669';
+  const cx = xMap(currentRes.params.speedKmh);
+  const cy = yMap(currentRes.kusCurrent);
+
+  const crossBadge = currentRes.vCrossKmh
+    ? `<circle cx="${xMap(currentRes.vCrossKmh).toFixed(1)}" cy="${yZero.toFixed(1)}" r="3.5" fill="#EF4444"/><text x="${xMap(currentRes.vCrossKmh).toFixed(1)}" y="${(yZero - 5).toFixed(1)}" text-anchor="middle" font-size="7.8" font-weight="700" fill="#DC2626">V_cross ${currentRes.vCrossKmh.toFixed(0)}</text>`
+    : '';
+
+  return `
+  <svg viewBox="0 0 ${W} ${H}" class="w-full h-auto select-none">
+    <!-- Zon Oversteer (K_us < 0) -->
+    <rect x="${padL}" y="${yZero.toFixed(1)}" width="${plotW}" height="${(padT + plotH - yZero).toFixed(1)}" fill="rgba(239,68,68,0.08)"/>
+    <!-- Zon Understeer Stabil (K_us > 0) -->
+    <rect x="${padL}" y="${padT}" width="${plotW}" height="${(yZero - padT).toFixed(1)}" fill="rgba(16,185,129,0.06)"/>
+
+    <!-- Garis Neutral Steer (K_us = 0) -->
+    <line x1="${padL}" y1="${yZero.toFixed(1)}" x2="${W - padR}" y2="${yZero.toFixed(1)}" stroke="#475569" stroke-dasharray="4,2" stroke-width="1.2"/>
+    <line x1="${padL}" y1="${yMap(0.5).toFixed(1)}" x2="${W - padR}" y2="${yMap(0.5).toFixed(1)}" stroke="#E2E8F0" stroke-width="1"/>
+    <line x1="${padL}" y1="${yMap(-0.4).toFixed(1)}" x2="${W - padR}" y2="${yMap(-0.4).toFixed(1)}" stroke="#E2E8F0" stroke-width="1"/>
+
+    ${refPath ? `<path d="${refPath}" fill="none" stroke="#9333EA" stroke-width="1.4" stroke-dasharray="4,2"/>` : ''}
+    <path d="${mainPath}" fill="none" stroke="${lineCol}" stroke-width="2.1" stroke-linecap="round"/>
+    ${crossBadge}
+    <circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="4.5" fill="${lineCol}" stroke="#FFFFFF" stroke-width="1.5"/>
+
+    <text x="${padL - 4}" y="${yMap(0.5) + 3}" text-anchor="end" font-size="8" fill="#64748B">+0.5</text>
+    <text x="${padL - 4}" y="${yZero + 3}" text-anchor="end" font-size="8" font-weight="700" fill="#334155">0.0</text>
+    <text x="${padL - 4}" y="${yMap(-0.4) + 3}" text-anchor="end" font-size="8" fill="#64748B">-0.4</text>
+
+    <text x="${padL + 4}" y="${padT + 9}" font-size="7.5" font-weight="600" fill="#059669">Understeer (+)</text>
+    <text x="${padL + 4}" y="${padT + plotH - 3}" font-size="7.5" font-weight="600" fill="#DC2626">Oversteer (−)</text>
+
+    <text x="${xMap(60)}" y="${H - 6}" text-anchor="start" font-size="8" fill="#64748B">60</text>
+    <text x="${xMap(180)}" y="${H - 6}" text-anchor="middle" font-size="8" fill="#64748B">180</text>
+    <text x="${xMap(300)}" y="${H - 6}" text-anchor="end" font-size="8" fill="#64748B">300 km/j</text>
+    <text x="${W - padR}" y="11" text-anchor="end" font-size="8.3" font-weight="700" fill="${lineCol}">
+      K_us: ${currentRes.kusCurrent >= 0 ? '+' : ''}${currentRes.kusCurrent.toFixed(2)} °/g
+    </text>
+  </svg>`;
+}
+
+/**
+ * Bulatan Cengkaman 4 Tayar (G-G Friction Circles: FL, FR, RL, RR)
+ * Saiz bulatan luar diskala mengikut beban menegak dinamik F_z (menunjukkan pengembangan cengkaman oleh downforce!)
+ */
+export function renderFrictionCirclesSVG(dynamics4W) {
+  const W = 280, H = 136;
+  const wList = [
+    { w: dynamics4W.wheels.FL, cx: 74,  cy: 42, lbl: 'FL (Depan Kiri)' },
+    { w: dynamics4W.wheels.FR, cx: 206, cy: 42, lbl: 'FR (Depan Kanan)' },
+    { w: dynamics4W.wheels.RL, cx: 74,  cy: 102, lbl: 'RL (Blkg Kiri)' },
+    { w: dynamics4W.wheels.RR, cx: 206, cy: 102, lbl: 'RR (Blkg Kanan)' }
+  ];
+
+  const drawOne = ({ w, cx, cy, lbl }) => {
+    // Jejari bulatan luar: 14px hingga 25px mengikut F_z (1500N..7500N)
+    const r = Math.max(13, Math.min(25, 13 + ((w.Fz - 1500) / 6000) * 12));
+    const clampU = Math.min(1.15, w.util);
+    const angle = Math.atan2(-w.ux, w.uy); // +Y kanan (sisi), +X atas (pecut), -X bawah (brek)
+    const vx = cx + Math.cos(angle) * r * Math.min(1.05, clampU);
+    const vy = cy + Math.sin(angle) * r * Math.min(1.05, clampU);
+
+    const col = w.util >= 0.98 ? '#EF4444' : w.util >= 0.80 ? '#F59E0B' : '#10B981';
+    const fillBg = w.util >= 0.98 ? 'rgba(239,68,68,0.14)' : 'rgba(15,23,42,0.04)';
+
+    return `
+      <circle cx="${cx}" cy="${cy}" r="${r.toFixed(1)}" fill="${fillBg}" stroke="${col}" stroke-width="1.6"/>
+      <line x1="${(cx - r).toFixed(1)}" y1="${cy}" x2="${(cx + r).toFixed(1)}" y2="${cy}" stroke="#CBD5E1" stroke-width="0.7"/>
+      <line x1="${cx}" y1="${(cy - r).toFixed(1)}" x2="${cx}" y2="${(cy + r).toFixed(1)}" stroke="#CBD5E1" stroke-width="0.7"/>
+      <line x1="${cx}" y1="${cy}" x2="${vx.toFixed(1)}" y2="${vy.toFixed(1)}" stroke="${col}" stroke-width="2.2" stroke-linecap="round"/>
+      <circle cx="${vx.toFixed(1)}" cy="${vy.toFixed(1)}" r="2.8" fill="${col}"/>
+      <text x="${cx}" y="${(cy - r - 4).toFixed(1)}" text-anchor="middle" font-size="7.5" font-weight="700" fill="#334155">${w.id} · ${(w.Fz / 1000).toFixed(1)}kN</text>
+      <text x="${cx}" y="${(cy + r + 9).toFixed(1)}" text-anchor="middle" font-size="7.5" font-weight="700" fill="${col}">${Math.round(w.util * 100)}%${w.saturated ? ' TEPU!' : ''}</text>
+    `;
+  };
+
+  return `
+  <svg viewBox="0 0 ${W} ${H}" class="w-full h-auto select-none">
+    <!-- Garis casis tengah -->
+    <rect x="122" y="34" width="36" height="74" rx="8" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="1"/>
+    <text x="140" y="68" text-anchor="middle" font-size="7.5" font-weight="700" fill="#64748B">R34</text>
+    <text x="140" y="79" text-anchor="middle" font-size="6.8" fill="#94A3B8">GT3</text>
+    ${wList.map(drawOne).join('')}
+    <text x="140" y="10" text-anchor="middle" font-size="7.8" font-weight="600" fill="#475569">${dynamics4W.modeLabel}</text>
   </svg>`;
 }

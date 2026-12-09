@@ -2,7 +2,12 @@ import './style.css';
 import { PRESETS, TRACK_SCENARIOS } from './presets.js';
 import { solveCarAero, computeTradeoffCurve, enforceConstraints } from './aeroPhysics.js';
 import { StudioViewer3D } from './viewer3D.js';
-import { renderCpProfileSVG, renderTradeoffSVG } from './charts2D.js';
+import {
+  renderCpProfileSVG,
+  renderTradeoffSVG,
+  renderKusCurveSVG,
+  renderFrictionCirclesSVG
+} from './charts2D.js';
 import {
   downloadBlob,
   exportSTLFromScene,
@@ -14,6 +19,7 @@ import {
 let state = { ...PRESETS.gt3_sepang.params };
 let activePresetId = 'gt3_sepang';
 let refResult = null;
+let activeChartTab = 'aero'; // 'aero' | 'dyn'
 let vizOptions = {
   transparentBody: true,
   showCpMap: true,
@@ -28,6 +34,16 @@ const presetGrid = document.getElementById('preset-grid');
 const presetDesc = document.getElementById('preset-desc');
 const scenarioGrid = document.getElementById('scenario-grid');
 const scenarioDesc = document.getElementById('scenario-desc');
+
+function switchChartTab(tabName) {
+  activeChartTab = tabName;
+  document.querySelectorAll('.chart-tab-btn').forEach((b) => {
+    const on = b.dataset.charttab === tabName;
+    b.className = `chart-tab-btn py-1 rounded-md transition ${on ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`;
+  });
+  document.getElementById('chart-pane-aero').classList.toggle('hidden', tabName !== 'aero');
+  document.getElementById('chart-pane-dyn').classList.toggle('hidden', tabName !== 'dyn');
+}
 
 function renderPresetButtons() {
   presetGrid.innerHTML = '';
@@ -66,9 +82,11 @@ function renderScenarioButtons() {
     btn.onclick = () => {
       state.speedKmh = sc.speedKmh;
       state.brakingG = sc.brakingG;
+      state.throttlePct = sc.throttlePct ?? 35;
       state.drsActive = sc.drsActive && state.wingEnabled;
       state.airbrakeActive = sc.airbrakeActive && state.wingEnabled;
       scenarioDesc.innerHTML = `<strong>${sc.label}:</strong> ${sc.desc}`;
+      switchChartTab('dyn');
       syncInputsFromState();
       updateAll();
     };
@@ -96,8 +114,13 @@ function syncInputsFromState() {
   setVal('inp-trackSpeed', state.speedKmh);
   setVal('inp-yawDeg', state.yawDeg);
   setVal('inp-brakingG', state.brakingG);
+  setVal('inp-throttlePct', state.throttlePct);
   setVal('inp-springFront', state.springFrontCorner);
   setVal('inp-springRear', state.springRearCorner);
+  setVal('inp-arbFront', state.arbFront);
+  setVal('inp-arbRear', state.arbRear);
+  setVal('inp-brakeBias', state.brakeBiasFront);
+  setVal('inp-awdSplit', state.awdFrontPct);
 
   document.getElementById('chk-wingEnabled').checked = state.wingEnabled;
   document.getElementById('wing-controls').style.opacity = state.wingEnabled ? '1' : '0.45';
@@ -123,7 +146,7 @@ function syncInputsFromState() {
   });
   document.querySelectorAll('.surface-btn').forEach((b) => {
     const on = b.dataset.surface === state.trackSurface;
-    b.className = `surface-btn py-1 rounded-lg border text-[11px] font-semibold transition ${
+    b.className = `surface-btn py-1 rounded-lg border text-[10.5px] font-semibold transition ${
       on ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
     }`;
   });
@@ -148,7 +171,7 @@ function updateAll() {
   lastResult = res;
   const p = res.params;
 
-  // Label nilai slider Tab 1 & Tab 2
+  // Label Tab 1 & Tab 2
   document.getElementById('val-splitterLength').textContent = `${p.splitterLength} mm`;
   document.getElementById('val-frontRideHeight').textContent = `${p.frontRideHeight} mm`;
   document.getElementById('val-diffuserAngle').textContent = `${p.diffuserAngle.toFixed(1)}°`;
@@ -161,46 +184,63 @@ function updateAll() {
   document.getElementById('val-speedKmh').textContent = `${p.speedKmh} km/j (${res.speedMs.toFixed(1)} m/s)`;
   document.getElementById('val-yawDeg').textContent = `${p.yawDeg.toFixed(1)}°`;
 
-  // Label Tab 3 (Suspensi, Kelajuan, Brek)
-  document.getElementById('val-springFront').textContent = `${p.springFrontCorner} N/mm (${res.fnFrontHz.toFixed(2)} Hz)`;
-  document.getElementById('val-springRear').textContent = `${p.springRearCorner} N/mm (${res.fnRearHz.toFixed(2)} Hz)`;
-  document.getElementById('val-trackSpeed').textContent = `${p.speedKmh} km/j`;
-  document.getElementById('val-brakingG').textContent = `${p.brakingG.toFixed(1)} G`;
+  // Label Tab 3 (5 Bidang)
+  document.getElementById('val-lltd-badge').textContent = `LLTD: ${res.lltdFrontPct.toFixed(1)}% F`;
+  document.getElementById('val-springFront').textContent = `${p.springFrontCorner} (${res.fnFrontHz.toFixed(1)}Hz)`;
+  document.getElementById('val-springRear').textContent = `${p.springRearCorner} (${res.fnRearHz.toFixed(1)}Hz)`;
+  document.getElementById('val-arbFront').textContent = `${p.arbFront} kNm`;
+  document.getElementById('val-arbRear').textContent = `${p.arbRear} kNm`;
+  document.getElementById('val-brakeBias').textContent = `${p.brakeBiasFront.toFixed(1)}% Depan (Opt ${res.dynamics4W.optBrakeBiasPct.toFixed(0)}%)`;
+  document.getElementById('val-awdSplit').textContent = p.awdFrontPct === 0 ? '0:100 RWD' : `${p.awdFrontPct}:${100 - p.awdFrontPct} AWD`;
+  document.getElementById('val-trackSpeed').textContent = `${p.speedKmh}`;
+  document.getElementById('val-brakingG').textContent = `${p.brakingG.toFixed(1)}G`;
+  document.getElementById('val-throttlePct').textContent = `${p.throttlePct}%`;
 
-  // Telemetri Platform di Tab 3
+  // Orkestra 5 Bidang Live Strip
+  const orchEl = document.getElementById('orchestra-grid');
+  orchEl.innerHTML = res.orchestra5.map((item) => {
+    const cls = item.ok
+      ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-200'
+      : 'bg-rose-500/20 border-rose-500/50 text-rose-200';
+    return `<div class="rounded-lg border px-1 py-1 ${cls}">
+      <div class="text-[8px] font-bold opacity-80 leading-tight">${item.step}</div>
+      <div class="text-[9.5px] font-mono font-bold text-white leading-tight mt-0.5">${item.val}</div>
+      <div class="text-[8px] font-mono opacity-80 leading-tight">${item.sub}</div>
+    </div>`;
+  }).join('');
+
+  const brkV = document.getElementById('lbl-brake-verdict');
+  brkV.textContent = res.dynamics4W.brakeVerdict;
+  brkV.className = `text-[9.5px] font-mono ${Math.abs(res.dynamics4W.brakeBiasDelta) > 3.5 ? 'text-amber-300' : 'text-emerald-300'}`;
+
+  // Telemetri Platform CoG vs CoP
   document.getElementById('lbl-cop-pos').textContent = res.aeroBalanceValid
     ? `● CoP: ${res.copFromFrontPct.toFixed(1)}% WB`
     : `● CoP: ${res.aeroBalanceLabel}`;
   document.getElementById('bar-cop-pin').style.left = `${Math.max(5, Math.min(95, res.copFromFrontPct))}%`;
 
   const absDelta = Math.abs(res.deltaCopPct);
-  const dirStr = absDelta < 0.2 ? '' : res.deltaCopPct < 0 ? ' ke Depan' : ' ke Blkg';
   const deltaEl = document.getElementById('val-deltaCop');
-  deltaEl.textContent = res.aeroBalanceValid
-    ? `${absDelta.toFixed(1)}%${dirStr} (${res.pitchStabilityLabel})`
-    : res.pitchStabilityLabel;
-  deltaEl.className = `font-mono font-semibold ${(!res.aeroBalanceValid || absDelta > 3.5) ? 'text-amber-300' : 'text-emerald-300'}`;
+  deltaEl.textContent = res.aeroBalanceValid ? `${res.deltaCopPct >= 0 ? '+' : ''}${res.deltaCopPct.toFixed(1)}%` : 'N/A';
+  deltaEl.className = `font-mono ${(!res.aeroBalanceValid || absDelta > 3.5) ? 'text-amber-300' : 'text-emerald-300'}`;
+  document.getElementById('val-roll200').textContent = `${res.rollDeg200.toFixed(2)}° (${res.rollDegPerG.toFixed(2)}°/g)`;
 
-  document.getElementById('val-squatF').textContent = `${res.squatFront_mm.toFixed(1)} mm (Brek: ${res.hf_brake_check_mm.toFixed(0)}mm)`;
-  document.getElementById('val-squatR').textContent = `${res.squatRear_mm.toFixed(1)} mm (Roll: ${res.rollDeg200.toFixed(1)}°)`;
-
-  // Bar "Downforce Murah vs Mahal"
+  // Bar Lantai vs Sayap
   const uPct = Math.round(res.underbodySharePct);
   const upPct = Math.max(0, 100 - uPct);
-  document.getElementById('lbl-df-under').textContent = `Lantai (Murah): ${uPct}%`;
-  document.getElementById('lbl-df-upper').textContent = `Atas (Mahal): ${upPct}%`;
+  document.getElementById('lbl-df-under').textContent = `Lantai (L/D ${res.underbodyLD.toFixed(1)}): ${uPct}%`;
+  document.getElementById('lbl-df-upper').textContent = `Atas (L/D ${res.upperLD.toFixed(1)}): ${upPct}%`;
   document.getElementById('bar-df-under').style.width = `${uPct}%`;
   document.getElementById('bar-df-upper').style.width = `${upPct}%`;
-  document.getElementById('lbl-ld-under').textContent = `L/D Lantai: ${res.underbodyLD.toFixed(1)}`;
-  document.getElementById('lbl-ld-upper').textContent = `L/D Sayap: ${res.upperLD.toFixed(1)}`;
 
   // Kad Metrik Gelap (Kanan Bawah)
-  document.getElementById('m-df').textContent = `${res.totalDownforce.toFixed(0)} N (${res.downforceKgf.toFixed(0)} kgf)`;
-  document.getElementById('m-source').textContent = (res.dfUnderbody + res.dfUpper) > 20 ? `${uPct}% Lantai · ${upPct}% Atas` : 'Tiada Kit Aktif';
+  const srcShort = (res.dfUnderbody + res.dfUpper) > 20 ? `${uPct}:${upPct}` : 'Base';
+  document.getElementById('m-df').textContent = `${res.totalDownforce.toFixed(0)} N (${res.downforceKgf.toFixed(0)}kg · ${srcShort})`;
   document.getElementById('m-drag').textContent = `${res.totalDrag.toFixed(0)} N · L/D ${res.ldRatio.toFixed(2)}`;
-  document.getElementById('m-bal').textContent = res.aeroBalanceValid
-    ? `${res.aeroBalanceFrontPct.toFixed(1)}% F (${res.deltaCopPct >= 0 ? '+' : ''}${res.deltaCopPct.toFixed(1)}%)`
-    : res.aeroBalanceLabel;
+  document.getElementById('m-bal').textContent = `${res.aeroBalanceLabel} · ${res.lltdFrontPct.toFixed(1)}%`;
+  const kusEl = document.getElementById('m-kus');
+  kusEl.textContent = `${res.kusCurrent >= 0 ? '+' : ''}${res.kusCurrent.toFixed(2)} °/g · ${res.vCrossKmh ? `V×${res.vCrossKmh.toFixed(0)}` : 'Stabil'}`;
+  kusEl.className = `font-mono font-semibold ${res.kusCurrent < 0 ? 'text-rose-400' : 'text-emerald-300'}`;
   document.getElementById('m-rh').textContent = `${res.hf_dyn_mm.toFixed(0)}/${res.hr_dyn_mm.toFixed(0)} (${res.hf_brake_check_mm.toFixed(0)}) · ${res.fnAvgHz.toFixed(1)}Hz`;
   document.getElementById('m-corner').textContent = `${res.corneringG80.toFixed(2)} G · ${res.corneringG200.toFixed(2)} G`;
   document.getElementById('m-perf').textContent = `${res.vMaxKmh.toFixed(0)} km/j · ${res.brakingDist200to80_m.toFixed(1)} m`;
@@ -220,7 +260,7 @@ function updateAll() {
     mBadge.textContent = res.balanceMode === 'net_lift' ? 'DAYA ANGKAT' : 'PERHATIAN';
   } else {
     banner.className = 'pointer-events-auto px-4 py-1 rounded-full text-[11px] font-semibold tracking-wide shadow-sm border bg-emerald-50/95 text-emerald-800 border-emerald-200';
-    banner.textContent = `${res.balanceVerdict.toUpperCase()} — ALIRAN LANCAR (${p.speedKmh} KM/J · L/D ${res.ldRatio.toFixed(2)})`;
+    banner.textContent = `${res.balanceVerdict.toUpperCase()} — 5 BIDANG SELARAS (K_us ${res.kusCurrent >= 0 ? '+' : ''}${res.kusCurrent.toFixed(2)} °/g · L/D ${res.ldRatio.toFixed(2)})`;
     mBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30';
     mBadge.textContent = 'LANCAR';
   }
@@ -229,7 +269,7 @@ function updateAll() {
   const diagBox = document.getElementById('diag-box');
   if (res.warnings.length === 0) {
     diagBox.innerHTML = `<div class="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-[11px] text-emerald-800">
-      <strong>✓ Platform &amp; Aero Seimbang:</strong> Aliran pada splitter, diffuser dan sayap belakang melekat lancar, manakala anjakan CoP kekal terkawal (${res.pitchStabilityLabel}).
+      <strong>✓ Orkestra 5 Bidang Seimbang:</strong> Aero (L/D ${res.ldRatio.toFixed(2)}), LLTD (${res.lltdFrontPct.toFixed(1)}%), tayar MF 5.2 (K<sub>us</sub> ${res.kusCurrent >= 0 ? '+' : ''}${res.kusCurrent.toFixed(2)} °/g), brek &amp; ATTESA selaras tanpa stall.
     </div>`;
   } else {
     diagBox.innerHTML = res.warnings.map((w) => {
@@ -244,7 +284,7 @@ function updateAll() {
     }).join('');
   }
 
-  // Graf 2D SVG
+  // Graf 2D SVG (Kesemua 4 Graf dikemas kini)
   document.getElementById('chart-cp').innerHTML = renderCpProfileSVG(
     res.cpProfile,
     refResult ? refResult.cpProfile : null,
@@ -252,6 +292,12 @@ function updateAll() {
   );
   const tradeoffPts = computeTradeoffCurve(p);
   document.getElementById('chart-tradeoff').innerHTML = renderTradeoffSVG(tradeoffPts, res, refResult);
+  document.getElementById('chart-kus').innerHTML = renderKusCurveSVG(
+    res.kusCurve,
+    refResult ? refResult.kusCurve : null,
+    res
+  );
+  document.getElementById('chart-friction').innerHTML = renderFrictionCirclesSVG(res.dynamics4W);
 
   // Model 3D
   viewer.updateCar(res, vizOptions);
@@ -269,7 +315,13 @@ document.querySelectorAll('.tab-btn').forEach((btn) => {
     ['kit', 'cfd', 'track'].forEach((t) => {
       document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tab);
     });
+    // Bantu pelajar terus nampak Kus & 4 Tayar apabila masuk ke Tab 3!
+    if (tab === 'track') switchChartTab('dyn');
   };
+});
+
+document.querySelectorAll('.chart-tab-btn').forEach((btn) => {
+  btn.onclick = () => switchChartTab(btn.dataset.charttab);
 });
 
 document.querySelectorAll('.cam-btn').forEach((btn) => {
@@ -301,6 +353,14 @@ function bindSlider(id, key, isFloat = false) {
       document.getElementById('inp-speedKmh').value = state.speedKmh;
       document.getElementById('inp-trackSpeed').value = state.speedKmh;
     }
+    if (key === 'brakingG' && state.brakingG > 0.1) {
+      state.throttlePct = 0;
+      document.getElementById('inp-throttlePct').value = 0;
+    }
+    if (key === 'throttlePct' && state.throttlePct > 0) {
+      state.brakingG = 0;
+      document.getElementById('inp-brakingG').value = 0;
+    }
     state = enforceConstraints(state);
     renderPresetButtons();
     updateAll();
@@ -320,8 +380,13 @@ bindSlider('inp-speedKmh', 'speedKmh');
 bindSlider('inp-trackSpeed', 'speedKmh');
 bindSlider('inp-yawDeg', 'yawDeg', true);
 bindSlider('inp-brakingG', 'brakingG', true);
+bindSlider('inp-throttlePct', 'throttlePct');
 bindSlider('inp-springFront', 'springFrontCorner');
 bindSlider('inp-springRear', 'springRearCorner');
+bindSlider('inp-arbFront', 'arbFront');
+bindSlider('inp-arbRear', 'arbRear');
+bindSlider('inp-brakeBias', 'brakeBiasFront', true);
+bindSlider('inp-awdSplit', 'awdFrontPct');
 
 document.getElementById('sel-wingProfile').onchange = (e) => {
   activePresetId = 'custom';
@@ -400,12 +465,12 @@ const btnLockRef = document.getElementById('btn-lock-ref');
 btnLockRef.onclick = () => {
   if (refResult) {
     refResult = null;
-    btnLockRef.textContent = 'Kunci Rujukan (A)';
-    btnLockRef.className = 'px-2.5 py-1 rounded-lg bg-purple-600 hover:bg-purple-700 text-white text-[10.5px] font-semibold transition';
+    btnLockRef.textContent = 'Kunci (A)';
+    btnLockRef.className = 'px-2 py-1 rounded-lg bg-purple-600 hover:bg-purple-700 text-white text-[10px] font-semibold transition shrink-0';
   } else {
     refResult = lastResult;
-    btnLockRef.textContent = 'Padam Rujukan (A) ✕';
-    btnLockRef.className = 'px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-[10.5px] font-semibold transition';
+    btnLockRef.textContent = 'Padam (A) ✕';
+    btnLockRef.className = 'px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-[10px] font-semibold transition shrink-0';
   }
   updateAll();
 };

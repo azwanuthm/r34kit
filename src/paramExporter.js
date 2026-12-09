@@ -28,7 +28,7 @@ export function exportSTLFromScene(carGroup, filename = 'GTR_R34_GT3_RacingKit.s
 
 export function exportSpeedSweepCSV(params) {
   const rows = computeSpeedSweep(params);
-  const header = 'Kelajuan_kmh,Downforce_N,Downforce_kgf,Drag_N,Nisbah_LD,AeroBalance_Hadapan_pct,RideHeight_Front_dyn_mm,RideHeight_Rear_dyn_mm';
+  const header = 'Kelajuan_kmh,Downforce_N,Downforce_kgf,Drag_N,Nisbah_LD,AeroBalance_Hadapan_pct,Kus_deg_per_g,RideHeight_Front_dyn_mm,RideHeight_Rear_dyn_mm';
   const lines = rows.map((r) => [
     r.speedKmh,
     r.downforceN.toFixed(1),
@@ -36,6 +36,7 @@ export function exportSpeedSweepCSV(params) {
     r.dragN.toFixed(1),
     r.ldRatio.toFixed(3),
     (r.aeroBalanceFrontPct !== null ? Number(r.aeroBalanceFrontPct).toFixed(1) : 'N/A'),
+    r.kusDegPerG.toFixed(3),
     r.hf_dyn_mm.toFixed(1),
     r.hr_dyn_mm.toFixed(1)
   ].join(','));
@@ -72,6 +73,10 @@ export function exportParamsTXT(res) {
     `CoP vs CoG (% WB)     : ${res.aeroBalanceValid ? res.copFromFrontPct.toFixed(1) + '%' : 'N/A'} vs 47.0% WB (53% Berat Hadapan)`,
     `Spring Hadapan (k_f)  : ${p.springFrontCorner} N/mm/sudut (${res.fnFrontHz.toFixed(2)} Hz)`,
     `Spring Belakang (k_r) : ${p.springRearCorner} N/mm/sudut (${res.fnRearHz.toFixed(2)} Hz)`,
+    `ARB Depan / Belakang  : ${p.arbFront} / ${p.arbRear} kNm/rad (LLTD: ${res.lltdFrontPct.toFixed(1)}% F, Roll: ${res.rollDegPerG.toFixed(2)}°/g)`,
+    `Imbangan Brek (Bias)  : ${p.brakeBiasFront.toFixed(1)}% Depan (Optimum: ${res.dynamics4W.optBrakeBiasPct.toFixed(1)}% F)`,
+    `ATTESA E-TS AWD Split : ${p.awdFrontPct}:${100 - p.awdFrontPct} (Gas: ${p.throttlePct}%)`,
+    `Gradien K_us(V)       : ${res.kusCurrent >= 0 ? '+' : ''}${res.kusCurrent.toFixed(2)} deg/g (${res.vCrossKmh ? `V_cross: ${res.vCrossKmh.toFixed(0)} km/j` : 'Stabil — Tiada Crossover'})`,
     `Permukaan Litar       : ${p.trackSurface === 'bumpy' ? 'Beralun (Bumpy)' : 'Licin (Smooth)'}`,
     `Sumber DF Lantai/Atas : ${res.underbodySharePct.toFixed(0)}% Lantai (L/D ${res.underbodyLD.toFixed(1)}) vs ${res.upperSharePct.toFixed(0)}% Atas (L/D ${res.upperLD.toFixed(1)})`,
     `Anjakan CoP (ΔCoP)    : ${res.deltaCopPct >= 0 ? '+' : ''}${res.deltaCopPct.toFixed(1)}% (${res.pitchStabilityLabel})`,
@@ -138,7 +143,7 @@ export function exportLearningReportHTML(res) {
     <line x1="${xCoP_svg.toFixed(1)}" y1="42" x2="${xCoP_svg.toFixed(1)}" y2="154" stroke="#06b6d4" stroke-dasharray="3,2" stroke-width="1.3"/>
     <circle cx="${xCoP_svg.toFixed(1)}" cy="42" r="5" fill="${(!res.aeroBalanceValid || res.aeroBalanceFrontPct > 53.5) ? '#ef4444' : '#06b6d4'}" stroke="#fff" stroke-width="1.2"/>
     <text x="${(xCoP_svg + 8).toFixed(1)}" y="37" text-anchor="start" font-size="9.2" font-weight="700" fill="#0e7490">${res.aeroBalanceValid ? `CoP (${res.copFromFrontPct.toFixed(0)}% WB)` : 'CoP (N/A)'}</text>
-    <text x="215" y="175" text-anchor="middle" font-size="9.5" fill="#475569">Wheelbase = 2,780 mm | CoP di belakang CoG = Stabil</text>
+    <text x="215" y="175" text-anchor="middle" font-size="9.5" fill="#475569">Wheelbase BNR34 = 2,665 mm | CoP di belakang CoG = Stabil</text>
 
     <!-- Pemisah ke 3 Keratan Komponen -->
     <line x1="435" y1="14" x2="435" y2="178" stroke="#cbd5e1" stroke-width="1.5"/>
@@ -291,6 +296,39 @@ export function exportLearningReportHTML(res) {
     <text x="${g3L + g3PW / 2}" y="${g3H - 4}" text-anchor="middle" font-size="10.2" font-weight="700" fill="#334155">Kelajuan Kereta (km/j) — Daya Aerodinamik Meningkat Secara Kuadratik (F ∝ V²)</text>
     <text x="14" y="${g3T + g3PH / 2}" text-anchor="middle" font-size="10" font-weight="700" fill="#1d4ed8" transform="rotate(-90 14 ${g3T + g3PH / 2})">Daya (N)</text>
     <text x="${g3W - 12}" y="${g3T + g3PH / 2}" text-anchor="middle" font-size="10" font-weight="700" fill="#059669" transform="rotate(90 ${g3W - 12} ${g3T + g3PH / 2})">h_f Dinamik (mm)</text>
+  </svg>`;
+
+
+  // =========================================================================
+  // GRAF 4: GRADIEN BAWAH-KEMUDI K_us(V) (60 - 300 KM/J) — 5 BIDANG IN TANDEM
+  // =========================================================================
+  const g4W = 820, g4H = 215, g4L = 56, g4R = 26, g4T = 32, g4B = 34;
+  const g4PW = g4W - g4L - g4R, g4PH = g4H - g4T - g4B;
+  const xK = (spd) => g4L + ((spd - 60) / 240) * g4PW;
+  const yK = (k) => g4T + ((0.85 - Math.max(-0.55, Math.min(0.85, k))) / 1.40) * g4PH;
+  const yK0 = yK(0);
+  const kusPath = res.kusCurve.map((pt, i) => `${i === 0 ? 'M' : 'L'}${xK(pt.speedKmh).toFixed(1)},${yK(pt.kus).toFixed(1)}`).join(' ');
+  const kusStroke = res.kusCurrent < 0 ? '#dc2626' : '#059669';
+
+  const graf4SVG = `<svg viewBox="0 0 ${g4W} ${g4H}" width="100%" style="background:#fff;border:1px solid #cbd5e1;border-radius:8px;">
+    <text x="${g4L}" y="17" font-size="10.5" font-weight="700" fill="#0f172a">Graf 4: Gradien Bawah-Kemudi K_us(V) (60–300 km/j) — Kesan Gabungan LLTD (ARB), Aero Balance &amp; Tayar MF 5.2</text>
+    <rect x="${g4L}" y="${g4T}" width="${g4PW}" height="${(yK0 - g4T).toFixed(1)}" fill="#ecfdf5" fill-opacity="0.55"/>
+    <rect x="${g4L}" y="${yK0.toFixed(1)}" width="${g4PW}" height="${(g4T + g4PH - yK0).toFixed(1)}" fill="#fef2f2" fill-opacity="0.65"/>
+    ${[0.6, 0.3, 0.0, -0.3].map((v) => `
+      <line x1="${g4L}" y1="${yK(v).toFixed(1)}" x2="${g4W - g4R}" y2="${yK(v).toFixed(1)}" stroke="${v === 0 ? '#334155' : '#e2e8f0'}" stroke-dasharray="${v === 0 ? '5,3' : ''}" stroke-width="${v === 0 ? '1.4' : '1'}"/>
+      <text x="${g4L - 7}" y="${(yK(v) + 3.5).toFixed(1)}" text-anchor="end" font-size="9.5" fill="#475569">${v >= 0 ? '+' : ''}${v.toFixed(1)}</text>
+    `).join('')}
+    ${[60, 120, 180, 240, 300].map((spd) => `
+      <line x1="${xK(spd).toFixed(1)}" y1="${g4T}" x2="${xK(spd).toFixed(1)}" y2="${g4T + g4PH}" stroke="#e2e8f0"/>
+      <text x="${xK(spd).toFixed(1)}" y="${g4T + g4PH + 15}" text-anchor="middle" font-size="9.5" fill="#475569">${spd} km/j</text>
+    `).join('')}
+    <text x="${g4L + 8}" y="${g4T + 14}" font-size="9" font-weight="700" fill="#047857">Zon Understeer Stabil (+K_us)</text>
+    <text x="${g4L + 8}" y="${g4T + g4PH - 6}" font-size="9" font-weight="700" fill="#b91c1c">Zon Oversteer Aerodinamik (−K_us)</text>
+    <path d="${kusPath}" fill="none" stroke="${kusStroke}" stroke-width="2.6"/>
+    ${res.vCrossKmh ? `<circle cx="${xK(res.vCrossKmh).toFixed(1)}" cy="${yK0.toFixed(1)}" r="4.5" fill="#dc2626"/><text x="${xK(res.vCrossKmh).toFixed(1)}" y="${(yK0 - 8).toFixed(1)}" text-anchor="middle" font-size="9.2" font-weight="700" fill="#dc2626">V_cross = ${res.vCrossKmh.toFixed(0)} km/j</text>` : ''}
+    <circle cx="${xK(Math.max(60, Math.min(300, p.speedKmh))).toFixed(1)}" cy="${yK(res.kusCurrent).toFixed(1)}" r="4.8" fill="${kusStroke}" stroke="#fff" stroke-width="1.5"/>
+    <text x="${g4L + g4PW / 2}" y="${g4H - 4}" text-anchor="middle" font-size="10.2" font-weight="700" fill="#334155">Kelajuan Kereta (km/j) — K_us Semasa: ${res.kusCurrent >= 0 ? '+' : ''}${res.kusCurrent.toFixed(2)} deg/g</text>
+    <text x="14" y="${g4T + g4PH / 2}" text-anchor="middle" font-size="10" font-weight="700" fill="#334155" transform="rotate(-90 14 ${g4T + g4PH / 2})">K_us (deg/g)</text>
   </svg>`;
 
   // =========================================================================
@@ -451,7 +489,7 @@ export function exportLearningReportHTML(res) {
 <body>
   <div class="hero">
     <button class="print-btn" onclick="window.print()">Cetak / Simpan PDF</button>
-    <h1>Laporan Kejuruteraan &amp; Analisis Fizik Aerodinamik Kereta GT3</h1>
+    <h1>Laporan Kejuruteraan Orkestra 5 Bidang — BNR34 GT3</h1>
     <p class="meta">Dijana pada: ${new Date().toLocaleString('ms-MY')} &nbsp;|&nbsp; Platform: <strong>${CAR_SPECS.name}</strong> &nbsp;|&nbsp; Kod: <strong>${cfgCode}</strong> &nbsp;|&nbsp; V<sub>∞</sub> = ${p.speedKmh} km/j (${res.speedMs.toFixed(1)} m/s)</p>
   </div>
 
@@ -525,6 +563,9 @@ export function exportLearningReportHTML(res) {
   <div class="svg-wrap">${graf3SVG}</div>
   <div class="read-box"><strong>Cara Membaca Graf 3 (Hukum Kuadratik F ∝ V²):</strong> Apabila kelajuan meningkat 2× ganda (contohnya 120 → 240 km/j), Downforce dan Drag melonjak <strong>4× ganda</strong>. Perhatikan garisan hijau (<em>h<sub>f</sub> Dinamik</em>) yang semakin menurun akibat mampatan spring suspensi — jika ia melintasi garisan putus-putus merah (38 mm), kereta berisiko mengalami <em>choking</em> dan <em>porpoising</em>!</div>
 
+  <div class="svg-wrap">${graf4SVG}</div>
+  <div class="read-box"><strong>Cara Membaca Graf 4 (Orkestra 5 Bidang — K<sub>us</sub> vs Halaju):</strong> Pada kelajuan rendah (60 km/j), <strong>LLTD (ARB)</strong> sebesar ${res.lltdFrontPct.toFixed(1)}% F (&gt;53% berat hadapan) mengekalkan <em>mechanical understeer</em> (+K<sub>us</sub>). Apabila kelajuan meningkat, <em>Aero Balance</em> mengambil alih: jika garisan kekal di atas sifar, kereta stabil hingga 300 km/j; jika ia melintasi garis sifar pada <em>V<sub>cross</sub></em>, kereta bertukar menjadi <em>aerodynamic oversteer</em>!</div>
+
   <!-- BAHAGIAN 4: JADUAL PENUH 16 STESEN REAR WING & PECAHAN KOMPONEN -->
   <h2 class="page-break">4. Jadual Penuh 16-Stesen Rear Wing &amp; Pecahan Komponen</h2>
   <p>Jadual di bawah menunjukkan integrasi 16 segmen sepanjang rentang <em>Rear Wing</em> (${p.wingSpan} mm) dengan mengambil kira penurunan tekanan dinamik <em>Cabin Wake</em> (q<sub>lokal</sub>/q<sub>∞</sub>) di tengah dan kehilangan hujung (<em>Tip Factor</em>) di tepi:</p>
@@ -548,10 +589,28 @@ export function exportLearningReportHTML(res) {
     <tr class="row-sum"><td>JUMLAH KESELURUHAN</td><td>${res.totalDownforce.toFixed(0)} N (${res.downforceKgf.toFixed(0)} kgf)</td><td>${res.totalDrag.toFixed(0)} N (C<sub>D</sub>=${res.totalCd.toFixed(3)})</td><td>${res.aeroBalanceValid ? `CoP: ${res.copFromFrontPct.toFixed(1)}% WB` : res.aeroBalanceLabel}</td><td>L/D = ${res.ldRatio.toFixed(2)} | ${res.balanceVerdict}</td></tr>
   </table>
 
+  <h3>Jadual Orkestra 5 Bidang &amp; Penggunaan Bulatan Geseran 4 Tayar (${res.dynamics4W.modeLabel})</h3>
+  <table>
+    <tr><th>Tayar (Pacejka MF 5.2)</th><th>Beban Dinamik F<sub>z</sub></th><th>Pekali &mu;<sub>y</sub> / &mu;<sub>x</sub></th><th>Daya Sisi F<sub>y</sub></th><th>Daya Brek/AWD F<sub>x</sub></th><th>Penggunaan Geseran (&eta;)</th><th>Status Tayar</th></tr>
+    ${['FL', 'FR', 'RL', 'RR'].map((k) => {
+      const w = res.dynamics4W.wheels[k];
+      const pct = Math.min(100, Math.round(w.util * 100));
+      return `<tr class="${w.saturated ? 'row-stall' : ''}">
+        <td><strong>${w.id}</strong> (${k.startsWith('F') ? 'Depan' : 'Blkg'} ${k.endsWith('L') ? 'Kiri' : 'Kanan'})</td>
+        <td>${w.Fz.toFixed(0)} N</td>
+        <td>${w.muY.toFixed(2)} / ${w.muX.toFixed(2)}</td>
+        <td>${w.Fy.toFixed(0)} N</td>
+        <td>${w.Fx >= 0 ? '+' : ''}${w.Fx.toFixed(0)} N</td>
+        <td style="min-width:110px;"><div class="micro-wrap"><div class="micro-bar" style="width:${pct}%;background:${w.saturated ? '#fecaca' : '#bfdbfe'}"></div><span>${Math.round(w.util * 100)}%</span></div></td>
+        <td>${w.saturated ? '<span class="tag-warn">TEPU / GELINCIR</span>' : '<span class="tag-ok">Cengkam</span>'}</td>
+      </tr>`;
+    }).join('')}
+  </table>
+
   <!-- BAHAGIAN 5: PENGIRAAN LANGKAH DEMI LANGKAH, SANITY CHECK & WHAT-IF -->
   <h2 class="page-break">5. Pengiraan Langkah demi Langkah, Penanda Aras &amp; Audit Fizik</h2>
   <div class="calc-box">
-    <p><strong>a) Tekanan Dinamik &amp; Keadaan Aliran (ρ = 1.225 kg/m³, A<sub>ref</sub> = 2.12 m²):</strong><br/>
+    <p><strong>a) Tekanan Dinamik &amp; Keadaan Aliran (ρ = 1.225 kg/m³, A<sub>ref</sub> = 2.05 m²):</strong><br/>
       V = ${p.speedKmh} / 3.6 = <span class="mono">${res.speedMs.toFixed(2)} m/s</span> &nbsp;|&nbsp;
       q = ½·ρ·V² = <span class="mono">${res.q.toFixed(1)} Pa</span> &nbsp;|&nbsp;
       Re<sub>wing</sub> = <span class="mono">${Math.round(res.components.wing.re).toLocaleString('en-US')}</span></p>
@@ -641,30 +700,30 @@ export function exportLearningReportHTML(res) {
       <td>Mengira mampatan belakang, sudut <em>rake</em> &amp; <em>ground seal</em></td>
     </tr>
     <tr>
-      <td>Jisim Kereta &amp; Agihan Berat (CoG)</td>
-      <td><strong>1,350 kg</strong> (53% Berat Hadapan = 47.0% WB)</td>
-      <td>Rujukan kestabilan <em>CoG</em> (47.0% dari gandar hadapan) vs <em>CoP</em></td>
+      <td>Bar Anti-Oleng (ARB) &amp; LLTD</td>
+      <td><strong>${p.arbFront} / ${p.arbRear} kNm/rad</strong> · LLTD <strong>${res.lltdFrontPct.toFixed(1)}% F</strong></td>
+      <td>Menentukan pemindahan beban sisi &amp; <em>mechanical understeer</em></td>
     </tr>
     <tr>
-      <td>Wheelbase, Tinggi CoG &amp; Bump Stop</td>
-      <td><strong>2,780 mm</strong> | 0.44 m | Min 22 mm</td>
-      <td>Pemindahan berat brek &amp; had mampatan fizikal</td>
+      <td>Jisim BNR34 GT3, Wheelbase &amp; CoG</td>
+      <td><strong>1,285 kg</strong> (1,135 Sprung) · <strong>2,665 mm</strong> · 53% F (47% WB)</td>
+      <td>Dimensi rasmi BNR34 + jisim minimum kelas FIA GT3</td>
     </tr>
     <tr>
-      <td rowspan="3"><strong>Tayar &amp; Kuasa</strong></td>
-      <td>Geseran Tayar Slick &amp; Load Sensitivity</td>
-      <td><strong>μ<sub>0</sub> = 1.46</strong> | k<sub>μ</sub> = 1.4×10<sup>-5</sup> /N</td>
-      <td>Menghasilkan pulangan menyusut pada Daya-G selekoh</td>
+      <td rowspan="3"><strong>Tayar, Brek &amp; AWD</strong></td>
+      <td>Pacejka MF 5.2 (Tayar Slick 18", k<sub>t</sub> = 310 N/mm)</td>
+      <td><strong>p<sub>Dy1</sub>=1.56, p<sub>Dy2</sub>=-0.15</strong> | F<sub>z0</sub>=3,500 N</td>
+      <td>Kepekaan beban tayar tak linear &amp; kekakuan selekoh C<sub>&alpha;</sub></td>
     </tr>
     <tr>
-      <td>Kuasa Enjin &amp; Kecekapan Transmisi</td>
-      <td><strong>405 kW</strong> (550 PS) | η = 88%</td>
-      <td>Kiraan <em>V<sub>max</sub></em> melalui kaedah berangka <em>Bisection</em></td>
+      <td>Imbangan Brek &amp; Pacuan ATTESA E-TS</td>
+      <td>Brek <strong>${p.brakeBiasFront.toFixed(1)}% F</strong> (Opt ${res.dynamics4W.optBrakeBiasPct.toFixed(0)}%) · AWD <strong>${p.awdFrontPct}:${100 - p.awdFrontPct}</strong></td>
+      <td>Kestabilan <em>trail-braking</em> &amp; traksi keluar selekoh 4 tayar</td>
     </tr>
     <tr>
-      <td>Pekali Rintangan Golekan (C<sub>rr</sub>)</td>
-      <td><strong>0.015</strong></td>
-      <td>Rintangan tayar meningkat selari dengan <em>downforce</em></td>
+      <td>Kuasa RB26DETT &amp; Rintangan Golekan</td>
+      <td><strong>410 kW</strong> (550 hp, 600 Nm) | η = 88% | C<sub>rr</sub> = 0.015</td>
+      <td>Kiraan <em>V<sub>max</sub></em> (Bisection) &amp; pecutan keluar selekoh</td>
     </tr>
     <tr>
       <td rowspan="3"><strong>Udara &amp; Badan Asas</strong></td>
@@ -674,8 +733,8 @@ export function exportLearningReportHTML(res) {
     </tr>
     <tr>
       <td>Luas Hadapan &amp; Lift Badan Asas</td>
-      <td><strong>A<sub>ref</sub> = 2.12 m²</strong> | C<sub>DF0</sub> = -0.05</td>
-      <td>Badan asas R34 menjana sedikit <em>lift</em> tanpa kit</td>
+      <td><strong>A<sub>ref</sub> = 2.05 m²</strong> | C<sub>DF0</sub> = -0.05</td>
+      <td>Unjuran luas hadapan widebody BNR34 GT3</td>
     </tr>
     <tr>
       <td>Pecahan Seretan Badan Asas (C<sub>d0</sub> = 0.270)</td>
@@ -696,7 +755,7 @@ export function exportLearningReportHTML(res) {
   </table>
 
   <div class="study-box">
-    <p><strong>Ringkasan Model &amp; Limitasi (Kejujuran Kejuruteraan):</strong> Enjin Kuasi-3D Berganding v7 ini menggabungkan <strong>16-Stesen Rear Wing</strong>, saluran <strong>1D Venturi Diffuser</strong> dengan susutan pemisahan beransur (<em>smooth sigmoid roll-off</em>), tork angguk seretan (<em>F<sub>drag</sub>·z<sub>drag</sub></em>), penalti olengan casis (<em>body roll seal loss</em>) semasa selekoh laju, semakan proaktif ketinggian zon brek (<em>h<sub>f,brek</sub></em>), serta 7-iterasi gandingan <strong>Aero–Suspensi</strong>. Berbanding ujian terowong angin fizikal atau CFD 3D RANS penuh, perbezaan sekitar <strong>10%–20%</strong> adalah normal kerana kesan pusaran tayar 3D penuh, ruang enjin, dan gelora tak mantap dipermudahkan dalam model analitikal masa nyata.</p>
+    <p><strong>Ringkasan Model &amp; Limitasi (Kejujuran Kejuruteraan):</strong> Enjin Kuasi-3D Berganding v8 (Orkestra 5 Bidang) ini menggabungkan <strong>Pacejka MF 5.2 (4 Tayar)</strong>, <strong>ARB/LLTD</strong>, <strong>Brake Bias</strong>, dan <strong>ATTESA E-TS AWD</strong> di atas asas v7 yang merangkumi menggabungkan <strong>16-Stesen Rear Wing</strong>, saluran <strong>1D Venturi Diffuser</strong> dengan susutan pemisahan beransur (<em>smooth sigmoid roll-off</em>), tork angguk seretan (<em>F<sub>drag</sub>·z<sub>drag</sub></em>), penalti olengan casis (<em>body roll seal loss</em>) semasa selekoh laju, semakan proaktif ketinggian zon brek (<em>h<sub>f,brek</sub></em>), serta 7-iterasi gandingan <strong>Aero–Suspensi</strong>. Berbanding ujian terowong angin fizikal atau CFD 3D RANS penuh, perbezaan sekitar <strong>10%–20%</strong> adalah normal kerana kesan pusaran tayar 3D penuh, ruang enjin, dan gelora tak mantap dipermudahkan dalam model analitikal masa nyata.</p>
   </div>
 
   <!-- LAMPIRAN AKHIR (ACCORDION): DO & DON'T / SALAH VS. BETUL -->

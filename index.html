@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Studio CAD Aerodinamik Kereta GT3 (Nissan Skyline GT-R R34)</title>
+  <title>Studio CAD Aerodinamik &amp; Dinamik Kereta GT3 (Nissan Skyline GT-R BNR34)</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
@@ -31,7 +31,7 @@
         <span>Keratan</span>
       </label>
       <div class="w-px h-4 bg-slate-200 mx-1"></div>
-      <button id="btn-open-guide" class="px-2.5 py-1 rounded-full text-blue-600 hover:bg-blue-50 font-semibold transition">Panduan Fizik ↗</button>
+      <button id="btn-open-guide" class="px-2.5 py-1 rounded-full text-blue-600 hover:bg-blue-50 font-semibold transition">Panduan 5 Bidang ↗</button>
     </div>
 
     <!-- BANNER STATUS DINAMIK -->
@@ -41,21 +41,21 @@
   </div>
 
   <!-- PANEL KAWALAN KIRI TERAPUNG -->
-  <aside class="fixed top-3 left-3 bottom-3 w-[348px] z-20 flex flex-col bg-white/92 backdrop-blur-md rounded-2xl border border-slate-200/90 shadow-lg overflow-hidden">
+  <aside class="fixed top-3 left-3 bottom-3 w-[352px] z-20 flex flex-col bg-white/92 backdrop-blur-md rounded-2xl border border-slate-200/90 shadow-lg overflow-hidden">
     <!-- Header Studio -->
     <div class="px-4 pt-3.5 pb-2.5 border-b border-slate-100">
       <div class="flex items-center justify-between">
-        <span class="text-[10px] font-bold tracking-wider uppercase text-blue-600">GT3 · AERO · GROUND EFFECT · CFD</span>
+        <span class="text-[10px] font-bold tracking-wider uppercase text-blue-600">BNR34 GT3 · 5 BIDANG · MF5.2 · AWD</span>
         <span class="px-2 py-0.5 rounded-full bg-slate-900 text-white text-[10px] font-mono font-semibold">R34 GT3</span>
       </div>
-      <h1 class="text-base font-bold text-slate-900 leading-tight mt-0.5">Studio CAD Aerodinamik Kereta</h1>
-      <p class="text-[11px] text-slate-500 mt-0.5">Racing kit parametrik, talaan suspensi &amp; eksport STEP/STL</p>
+      <h1 class="text-base font-bold text-slate-900 leading-tight mt-0.5">Studio CAD Aerodinamik &amp; Dinamik</h1>
+      <p class="text-[11px] text-slate-500 mt-0.5">Aero, Suspensi/ARB, Tayar Pacejka, Brek &amp; ATTESA AWD</p>
 
       <!-- 3 Tab Utama -->
       <div class="grid grid-cols-3 gap-1 mt-3 p-1 bg-slate-100 rounded-xl text-[11.5px] font-semibold">
         <button data-tab="kit" class="tab-btn py-1.5 rounded-lg bg-white text-blue-600 shadow-sm transition">1. Racing Kit</button>
         <button data-tab="cfd" class="tab-btn py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition">2. CFD &amp; Eksport</button>
-        <button data-tab="track" class="tab-btn py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition">3. Ujian Litar</button>
+        <button data-tab="track" class="tab-btn py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition">3. Dinamik 5B</button>
       </div>
     </div>
 
@@ -64,7 +64,6 @@
 
       <!-- ==================== TAB 1: RACING KIT ==================== -->
       <div id="tab-kit" class="space-y-4">
-        <!-- Pratetap Industri -->
         <div>
           <div class="text-[11px] font-bold text-slate-700 uppercase tracking-wide mb-2">1. Pratetap Rujukan Industri</div>
           <div id="preset-grid" class="grid grid-cols-2 gap-1.5"></div>
@@ -77,14 +76,14 @@
           <div>
             <div class="flex justify-between text-xs mb-1">
               <span class="text-slate-600">Unjuran Front Splitter</span>
-              <span id="val-splitterLength" class="font-mono font-semibold text-slate-900">110 mm</span>
+              <span id="val-splitterLength" class="font-mono font-semibold text-slate-900">115 mm</span>
             </div>
             <input id="inp-splitterLength" type="range" min="0" max="180" step="5" class="studio-slider" />
           </div>
           <div>
             <div class="flex justify-between text-xs mb-1">
               <span class="text-slate-600">Front Ride Height (h<sub>f</sub> statik)</span>
-              <span id="val-frontRideHeight" class="font-mono font-semibold text-slate-900">68 mm</span>
+              <span id="val-frontRideHeight" class="font-mono font-semibold text-slate-900">64 mm</span>
             </div>
             <input id="inp-frontRideHeight" type="range" min="50" max="120" step="2" class="studio-slider" />
           </div>
@@ -118,7 +117,7 @@
           <div>
             <div class="flex justify-between text-xs mb-1">
               <span class="text-slate-600">Rear Ride Height (h<sub>r</sub> statik)</span>
-              <span id="val-rearRideHeight" class="font-mono font-semibold text-slate-900">86 mm</span>
+              <span id="val-rearRideHeight" class="font-mono font-semibold text-slate-900">80 mm</span>
             </div>
             <input id="inp-rearRideHeight" type="range" min="60" max="140" step="2" class="studio-slider" />
           </div>
@@ -191,7 +190,6 @@
               </div>
             </div>
 
-            <!-- Control Surfaces Aktif -->
             <div class="grid grid-cols-2 gap-2 pt-1">
               <button id="btn-drs" class="py-2 px-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-700 hover:bg-emerald-50 transition">
                 DRS: TUTUP
@@ -224,7 +222,6 @@
           </div>
         </div>
 
-        <!-- Visualisasi Fizik 3D -->
         <div class="space-y-2 pt-2 border-t border-slate-100">
           <div class="text-[11px] font-bold text-slate-700 uppercase tracking-wide">2. Visualisasi Fizik 3D</div>
           <label class="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
@@ -246,7 +243,6 @@
           </label>
         </div>
 
-        <!-- Eksport CAD & Laporan -->
         <div class="space-y-2 pt-2 border-t border-slate-100">
           <div class="text-[11px] font-bold text-slate-700 uppercase tracking-wide">3. Eksport CAD (.STEP / .STL) &amp; Laporan</div>
           <div id="export-status" class="hidden text-[11px] px-2.5 py-1.5 rounded-lg bg-blue-50 text-blue-700 border border-blue-200 font-medium"></div>
@@ -255,7 +251,7 @@
             <button id="btn-step-cfd" class="py-2 px-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-semibold shadow-sm transition">STEP: Multi-Body CFD</button>
           </div>
           <button id="btn-report-html" class="w-full py-2 px-3 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold shadow-sm transition">
-            Muat Turun Laporan Kejuruteraan &amp; Andaian Fizik (.html)
+            Muat Turun Laporan Kejuruteraan 5 Bidang (.html)
           </button>
           <div class="grid grid-cols-3 gap-1.5">
             <button id="btn-stl" class="py-1.5 px-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-[11px] font-semibold transition">Mesh .STL</button>
@@ -265,161 +261,219 @@
         </div>
       </div>
 
-      <!-- ==================== TAB 3: TALAAN PLATFORM & UJIAN LITAR ==================== -->
+      <!-- ==================== TAB 3: DINAMIK 5 BIDANG & TALAAN R34 ==================== -->
       <div id="tab-track" class="hidden space-y-3.5">
         <!-- 1. Senario Dinamik Litar -->
         <div>
-          <div class="text-[11px] font-bold text-slate-700 uppercase tracking-wide mb-1.5">1. Senario Dinamik Litar</div>
+          <div class="text-[11px] font-bold text-slate-700 uppercase tracking-wide mb-1.5">1. Senario Ujian 5 Bidang</div>
           <div id="scenario-grid" class="grid grid-cols-2 gap-1.5"></div>
           <div id="scenario-desc" class="mt-1.5 p-2 rounded-xl bg-slate-50 border border-slate-200 text-[10.5px] text-slate-600 leading-snug">
-            Pilih senario litar untuk menguji gandingan Aero–Suspensi dan anjakan CoP berbanding CoG secara masa nyata.
+            Pilih senario untuk melihat interaksi Aero + Suspensi/ARB + Tayar + Brek + ATTESA AWD secara serentak.
           </div>
         </div>
 
-        <!-- 2. Talaan Wheel Rate & Permukaan Litar -->
+        <!-- 2. Suspensi & Bar Anti-Oleng (ARB / LLTD) -->
         <div class="space-y-2 pt-2 border-t border-slate-100">
           <div class="flex items-center justify-between">
-            <span class="text-[11px] font-bold text-slate-700 uppercase tracking-wide">2. Suspensi (Wheel Rate / Sudut)</span>
-            <span class="text-[10px] font-semibold text-blue-600">Frekuensi f<sub>n</sub> (Hz)</span>
+            <span class="text-[11px] font-bold text-slate-700 uppercase tracking-wide">2. Suspensi &amp; ARB (LLTD)</span>
+            <span id="val-lltd-badge" class="text-[10px] font-mono font-bold text-blue-600">LLTD: 56.7% F</span>
           </div>
-          <div>
-            <div class="flex justify-between text-xs mb-1">
-              <span class="text-slate-600">Spring Hadapan (k<sub>f</sub>)</span>
-              <span id="val-springFront" class="font-mono font-semibold text-slate-900">98 N/mm (2.63 Hz)</span>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <div class="flex justify-between text-[10.5px] mb-0.5">
+                <span class="text-slate-600">Spring F</span>
+                <span id="val-springFront" class="font-mono font-semibold">165 (3.0Hz)</span>
+              </div>
+              <input id="inp-springFront" type="range" min="50" max="240" step="5" class="studio-slider" />
             </div>
-            <input id="inp-springFront" type="range" min="45" max="160" step="2" class="studio-slider" />
+            <div>
+              <div class="flex justify-between text-[10.5px] mb-0.5">
+                <span class="text-slate-600">Spring R</span>
+                <span id="val-springRear" class="font-mono font-semibold">155 (3.1Hz)</span>
+              </div>
+              <input id="inp-springRear" type="range" min="50" max="240" step="5" class="studio-slider" />
+            </div>
           </div>
-          <div>
-            <div class="flex justify-between text-xs mb-1">
-              <span class="text-slate-600">Spring Belakang (k<sub>r</sub>)</span>
-              <span id="val-springRear" class="font-mono font-semibold text-slate-900">92 N/mm (2.71 Hz)</span>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <div class="flex justify-between text-[10.5px] mb-0.5">
+                <span class="text-slate-600">ARB Depan</span>
+                <span id="val-arbFront" class="font-mono font-semibold">140 kNm</span>
+              </div>
+              <input id="inp-arbFront" type="range" min="0" max="200" step="5" class="studio-slider" />
             </div>
-            <input id="inp-springRear" type="range" min="45" max="160" step="2" class="studio-slider" />
+            <div>
+              <div class="flex justify-between text-[10.5px] mb-0.5">
+                <span class="text-slate-600">ARB Blkg</span>
+                <span id="val-arbRear" class="font-mono font-semibold">18 kNm</span>
+              </div>
+              <input id="inp-arbRear" type="range" min="0" max="120" step="2" class="studio-slider" />
+            </div>
           </div>
           <div class="flex items-center justify-between gap-2 pt-0.5">
-            <span class="text-xs text-slate-600">Permukaan Litar</span>
-            <div class="grid grid-cols-2 gap-1 w-44 text-[11px] font-semibold">
-              <button data-surface="smooth" class="surface-btn py-1 rounded-lg border border-slate-200">Litar Licin</button>
+            <span class="text-[11px] text-slate-600">Permukaan Litar</span>
+            <div class="grid grid-cols-2 gap-1 w-40 text-[10.5px] font-semibold">
+              <button data-surface="smooth" class="surface-btn py-1 rounded-lg border border-slate-200">Licin</button>
               <button data-surface="bumpy" class="surface-btn py-1 rounded-lg border border-blue-600 bg-blue-600 text-white">Beralun</button>
             </div>
           </div>
         </div>
 
-        <!-- 3. Kawalan Kelajuan & Brek -->
+        <!-- 3. Imbangan Brek & Pacuan ATTESA E-TS AWD -->
         <div class="space-y-2 pt-2 border-t border-slate-100">
-          <div class="text-[11px] font-bold text-slate-700 uppercase tracking-wide">3. Kawalan Kelajuan &amp; Brek</div>
+          <div class="text-[11px] font-bold text-slate-700 uppercase tracking-wide">3. Brek &amp; Pacuan ATTESA E-TS AWD</div>
           <div>
-            <div class="flex justify-between text-xs mb-1">
-              <span class="text-slate-600">Kelajuan Semasa</span>
-              <span id="val-trackSpeed" class="font-mono font-semibold text-blue-600">200 km/j</span>
+            <div class="flex justify-between text-xs mb-0.5">
+              <span class="text-slate-600">Imbangan Brek (Brake Bias)</span>
+              <span id="val-brakeBias" class="font-mono font-semibold text-slate-900">59.0% Depan</span>
             </div>
-            <input id="inp-trackSpeed" type="range" min="72" max="324" step="4" class="studio-slider" />
+            <input id="inp-brakeBias" type="range" min="50" max="68" step="0.5" class="studio-slider" />
           </div>
           <div>
-            <div class="flex justify-between text-xs mb-1">
-              <span class="text-slate-600">Nyahpecutan Brek (Nose Dive)</span>
-              <span id="val-brakingG" class="font-mono font-semibold text-rose-600">0.0 G</span>
+            <div class="flex justify-between text-xs mb-0.5">
+              <span class="text-slate-600">ATTESA AWD (Tork Depan:Blkg)</span>
+              <span id="val-awdSplit" class="font-mono font-semibold text-indigo-600">30:70 AWD</span>
             </div>
-            <input id="inp-brakingG" type="range" min="0" max="1.8" step="0.1" class="studio-slider" />
+            <input id="inp-awdSplit" type="range" min="0" max="50" step="2" class="studio-slider" />
+          </div>
+          <div class="grid grid-cols-3 gap-2 pt-0.5">
+            <div>
+              <div class="flex justify-between text-[10px] mb-0.5">
+                <span class="text-slate-600">Laju</span>
+                <span id="val-trackSpeed" class="font-mono font-semibold text-blue-600">200</span>
+              </div>
+              <input id="inp-trackSpeed" type="range" min="72" max="324" step="4" class="studio-slider" />
+            </div>
+            <div>
+              <div class="flex justify-between text-[10px] mb-0.5">
+                <span class="text-slate-600">Brek</span>
+                <span id="val-brakingG" class="font-mono font-semibold text-rose-600">0.0G</span>
+              </div>
+              <input id="inp-brakingG" type="range" min="0" max="1.8" step="0.1" class="studio-slider" />
+            </div>
+            <div>
+              <div class="flex justify-between text-[10px] mb-0.5">
+                <span class="text-slate-600">Gas</span>
+                <span id="val-throttlePct" class="font-mono font-semibold text-emerald-600">35%</span>
+              </div>
+              <input id="inp-throttlePct" type="range" min="0" max="100" step="5" class="studio-slider" />
+            </div>
           </div>
         </div>
 
-        <!-- 4. Telemetri Platform: CoG vs CoP, ΔCoP & Sumber Downforce -->
+        <!-- 4. ORKESTRA 5 BIDANG (IN TANDEM) + TELEMETRI PLATFORM -->
         <div class="p-3 rounded-xl bg-slate-900 text-slate-100 space-y-2.5">
-          <div class="flex items-center justify-between text-[11px] font-semibold">
-            <span class="text-amber-400" title="53% berat gandar hadapan = 47.0% jarak wheelbase dari gandar hadapan">● CoG: 47% WB (53% F)</span>
-            <span id="lbl-cop-pos" class="text-cyan-400">● CoP: 54.6%</span>
+          <div class="flex items-center justify-between text-[10.5px] font-bold tracking-wide text-slate-300">
+            <span>ORKESTRA 5 BIDANG (IN TANDEM)</span>
+            <span id="lbl-brake-verdict" class="text-[9.5px] font-mono text-emerald-300">Brek Ideal</span>
           </div>
-          <div class="relative h-2.5 bg-slate-700 rounded-full overflow-hidden">
-            <div class="absolute top-0 bottom-0 left-[47%] w-1.5 bg-amber-400 -translate-x-1/2 z-10"></div>
-            <div id="bar-cop-pin" class="absolute top-0 bottom-0 left-[55%] w-2.5 bg-cyan-400 rounded-full -translate-x-1/2 transition-all duration-150"></div>
-          </div>
-          <div class="flex items-center justify-between text-[10.5px]">
-            <span class="text-slate-400">Anjakan CoP (&Delta;CoP):</span>
-            <span id="val-deltaCop" class="font-mono font-semibold text-emerald-300">0.6% (Platform Stabil)</span>
-          </div>
-          <div class="grid grid-cols-2 gap-2 text-[10.5px] text-slate-300">
-            <div>Mampatan F: <span id="val-squatF" class="font-mono text-white font-semibold">8.6 mm</span></div>
-            <div>Mampatan R: <span id="val-squatR" class="font-mono text-white font-semibold">11.1 mm</span></div>
+          <div id="orchestra-grid" class="grid grid-cols-5 gap-1 text-center"></div>
+
+          <div class="pt-1.5 border-t border-slate-800 space-y-1.5">
+            <div class="flex items-center justify-between text-[10.5px] font-semibold">
+              <span class="text-amber-400" title="53% berat hadapan = 47.0% jarak wheelbase dari gandar hadapan">● CoG: 47% WB</span>
+              <span id="lbl-cop-pos" class="text-cyan-400">● CoP: 52.9% WB</span>
+            </div>
+            <div class="relative h-2 bg-slate-700 rounded-full overflow-hidden">
+              <div class="absolute top-0 bottom-0 left-[47%] w-1.5 bg-amber-400 -translate-x-1/2 z-10"></div>
+              <div id="bar-cop-pin" class="absolute top-0 bottom-0 left-[53%] w-2.5 bg-cyan-400 rounded-full -translate-x-1/2 transition-all duration-150"></div>
+            </div>
+            <div class="flex items-center justify-between text-[10px]">
+              <span class="text-slate-400">&Delta;CoP: <strong id="val-deltaCop" class="font-mono text-emerald-300">0.5%</strong></span>
+              <span class="text-slate-400">Olengan: <strong id="val-roll200" class="font-mono text-white">1.2°</strong></span>
+            </div>
           </div>
 
-          <!-- Bar Downforce "Murah vs Mahal" (Lantai vs Sayap) -->
-          <div class="pt-2 border-t border-slate-800 space-y-1">
-            <div class="flex justify-between text-[10.5px]">
-              <span class="text-cyan-300 font-semibold" id="lbl-df-under">Lantai (Murah): 72%</span>
-              <span class="text-blue-300 font-semibold" id="lbl-df-upper">Atas (Mahal): 28%</span>
+          <!-- Bar Downforce Lantai vs Sayap -->
+          <div class="pt-1.5 border-t border-slate-800 space-y-1">
+            <div class="flex justify-between text-[10px]">
+              <span class="text-cyan-300 font-semibold" id="lbl-df-under">Lantai: 72%</span>
+              <span class="text-blue-300 font-semibold" id="lbl-df-upper">Atas: 28%</span>
             </div>
-            <div class="h-2 bg-slate-700 rounded-full overflow-hidden flex">
+            <div class="h-1.5 bg-slate-700 rounded-full overflow-hidden flex">
               <div id="bar-df-under" class="bg-cyan-400 h-full transition-all duration-150" style="width: 72%"></div>
               <div id="bar-df-upper" class="bg-blue-500 h-full transition-all duration-150" style="width: 28%"></div>
-            </div>
-            <div class="flex justify-between text-[9.5px] text-slate-400 font-mono">
-              <span id="lbl-ld-under">L/D Lantai: 4.8</span>
-              <span id="lbl-ld-upper">L/D Sayap: 1.6</span>
             </div>
           </div>
         </div>
       </div>
 
-      <!-- KOTAK DIAGNOSTIK PINTAR (SENTIASA KELIHATAN DI BAWAH TAB) -->
+      <!-- KOTAK DIAGNOSTIK PINTAR (SENTIASA KELIHATAN) -->
       <div id="diag-box" class="space-y-1.5 pt-2 border-t border-slate-100"></div>
     </div>
   </aside>
 
-  <!-- PANEL ANALISIS KANAN ATAS (GRAF 2D SVG) -->
-  <aside class="fixed top-3 right-3 w-[310px] z-20 bg-white/92 backdrop-blur-md rounded-2xl border border-slate-200/90 shadow-lg p-3.5 space-y-2.5">
-    <div class="flex items-center justify-between">
-      <div class="text-xs font-bold text-slate-800">Analisis 2D &amp; Trade-Off</div>
-      <button id="btn-lock-ref" class="px-2.5 py-1 rounded-lg bg-purple-600 hover:bg-purple-700 text-white text-[10.5px] font-semibold transition">
-        Kunci Rujukan (A)
+  <!-- PANEL ANALISIS KANAN ATAS (2 MOD GRAF 2D: AERO & DINAMIK 5 BIDANG) -->
+  <aside class="fixed top-3 right-3 w-[315px] z-20 bg-white/92 backdrop-blur-md rounded-2xl border border-slate-200/90 shadow-lg p-3 space-y-2">
+    <div class="flex items-center justify-between gap-1.5">
+      <div class="grid grid-cols-2 gap-1 p-0.5 bg-slate-100 rounded-lg text-[10.5px] font-bold flex-1">
+        <button data-charttab="aero" class="chart-tab-btn py-1 rounded-md bg-white text-blue-600 shadow-sm transition">Aero &amp; Trade-Off</button>
+        <button data-charttab="dyn" class="chart-tab-btn py-1 rounded-md text-slate-600 hover:text-slate-900 transition">K<sub>us</sub> &amp; 4 Tayar</button>
+      </div>
+      <button id="btn-lock-ref" class="px-2 py-1 rounded-lg bg-purple-600 hover:bg-purple-700 text-white text-[10px] font-semibold transition shrink-0">
+        Kunci (A)
       </button>
     </div>
 
-    <div>
-      <div class="text-[10.5px] font-semibold text-slate-500 mb-1">1. Profil Tekanan Bawah Lantai (C<sub>p</sub>)</div>
-      <div id="chart-cp" class="bg-slate-50/80 rounded-xl border border-slate-100 p-1"></div>
+    <!-- Mod Graf 1: Aero & Trade-Off -->
+    <div id="chart-pane-aero" class="space-y-2">
+      <div>
+        <div class="text-[10.5px] font-semibold text-slate-500 mb-0.5">1. Profil Tekanan Bawah Lantai (C<sub>p</sub>)</div>
+        <div id="chart-cp" class="bg-slate-50/80 rounded-xl border border-slate-100 p-1"></div>
+      </div>
+      <div>
+        <div class="text-[10.5px] font-semibold text-slate-500 mb-0.5">2. Lengkung Trade-Off (V<sub>max</sub> vs Selekoh Laju)</div>
+        <div id="chart-tradeoff" class="bg-slate-50/80 rounded-xl border border-slate-100 p-1"></div>
+      </div>
     </div>
 
-    <div>
-      <div class="text-[10.5px] font-semibold text-slate-500 mb-1">2. Lengkung Trade-Off (V<sub>max</sub> vs Selekoh Laju)</div>
-      <div id="chart-tradeoff" class="bg-slate-50/80 rounded-xl border border-slate-100 p-1"></div>
+    <!-- Mod Graf 2: Dinamik 5 Bidang (Kus vs V & 4-Wheel Friction Circles) -->
+    <div id="chart-pane-dyn" class="hidden space-y-2">
+      <div>
+        <div class="text-[10.5px] font-semibold text-slate-500 mb-0.5">1. Gradien Bawah-Kemudi K<sub>us</sub>(V) (60–300 km/j)</div>
+        <div id="chart-kus" class="bg-slate-50/80 rounded-xl border border-slate-100 p-1"></div>
+      </div>
+      <div>
+        <div class="text-[10.5px] font-semibold text-slate-500 mb-0.5">2. Bulatan Cengkaman 4 Tayar (Pacejka MF 5.2)</div>
+        <div id="chart-friction" class="bg-slate-50/80 rounded-xl border border-slate-100 p-1"></div>
+      </div>
     </div>
   </aside>
 
   <!-- KAD METRIK GELAP (KANAN BAWAH — DNA SIRI STUDIO CAD) -->
-  <aside class="fixed bottom-3 right-3 w-[310px] z-20 bg-slate-900/95 backdrop-blur-md text-slate-100 rounded-2xl border border-slate-800 shadow-xl p-3.5">
+  <aside class="fixed bottom-3 right-3 w-[315px] z-20 bg-slate-900/95 backdrop-blur-md text-slate-100 rounded-2xl border border-slate-800 shadow-xl p-3.5">
     <div class="flex items-center justify-between pb-2 mb-2 border-b border-slate-800">
-      <span class="text-xs font-bold tracking-tight text-white">Metrik Aero &amp; Prestasi GT3</span>
+      <span class="text-xs font-bold tracking-tight text-white">Metrik Aero &amp; Dinamik BNR34</span>
       <span id="badge-metric-status" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">LANCAR</span>
     </div>
     <div class="space-y-1.5 text-[11.5px]">
       <div class="flex justify-between">
-        <span class="text-slate-400">Total Downforce</span>
-        <span id="m-df" class="font-mono font-semibold text-sky-300">3801 N (388 kgf)</span>
+        <span class="text-slate-400">Downforce / Lantai:Atas</span>
+        <span id="m-df" class="font-mono font-semibold text-sky-300">3768 N · 72:28</span>
       </div>
       <div class="flex justify-between">
-        <span class="text-slate-400">Sumber (Lantai / Atas)</span>
-        <span id="m-source" class="font-mono font-semibold text-cyan-300">72% · 28%</span>
+        <span class="text-slate-400">Drag / C<sub>D</sub> / L/D</span>
+        <span id="m-drag" class="font-mono font-semibold text-rose-300">1380 N · 2.73</span>
       </div>
       <div class="flex justify-between">
-        <span class="text-slate-400">Total Drag / C<sub>D</sub> / L/D</span>
-        <span id="m-drag" class="font-mono font-semibold text-rose-300">1368 N · 2.78</span>
+        <span class="text-slate-400">Aero Bal / LLTD (ARB)</span>
+        <span id="m-bal" class="font-mono font-semibold text-amber-300">47.1% F · 56.7%</span>
       </div>
       <div class="flex justify-between">
-        <span class="text-slate-400">Aero Balance / &Delta;CoP</span>
-        <span id="m-bal" class="font-mono font-semibold text-amber-300">45.4% F · -0.6%</span>
+        <span class="text-slate-400">K<sub>us</sub> / V<sub>cross</sub></span>
+        <span id="m-kus" class="font-mono font-semibold text-emerald-300">+0.34 °/g · Stabil</span>
       </div>
       <div class="flex justify-between">
         <span class="text-slate-400">h<sub>f</sub>/h<sub>r</sub> (h<sub>f,brek</sub>) · f<sub>n</sub></span>
-        <span id="m-rh" class="font-mono font-semibold text-slate-200">59/75 mm · 2.7 Hz</span>
+        <span id="m-rh" class="font-mono font-semibold text-slate-200">56/72 (42) · 3.1Hz</span>
       </div>
       <div class="flex justify-between pt-1.5 mt-1 border-t border-slate-800">
         <span class="text-slate-400">Selekoh (80 / 200 km/j)</span>
-        <span id="m-corner" class="font-mono font-semibold text-emerald-300">1.40 G · 1.79 G</span>
+        <span id="m-corner" class="font-mono font-semibold text-cyan-300">1.41 G · 1.85 G</span>
       </div>
       <div class="flex justify-between">
         <span class="text-slate-400">V<sub>max</sub> / Brek (200→80)</span>
-        <span id="m-perf" class="font-mono font-semibold text-white">314 km/j · 80.5 m</span>
+        <span id="m-perf" class="font-mono font-semibold text-white">324 km/j · 73.2 m</span>
       </div>
     </div>
   </aside>
@@ -434,17 +488,19 @@
     <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-red-500"></span>Stall</span>
   </div>
 
-  <!-- MODAL PANDUAN FIZIK INTERAKTIF -->
+  <!-- MODAL PANDUAN 5 BIDANG -->
   <div id="modal-guide" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-2xl w-full max-h-[85vh] overflow-y-auto studio-scroll p-6 shadow-2xl border border-slate-200 space-y-4">
       <div class="flex items-center justify-between border-b border-slate-100 pb-3">
-        <h2 class="text-lg font-bold text-slate-900">Panduan Fizik Aerodinamik &amp; Suspensi GT3</h2>
+        <h2 class="text-lg font-bold text-slate-900">Panduan Orkestra 5 Bidang Kejuruteraan (BNR34 GT3)</h2>
         <button id="btn-close-guide" class="px-3 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-700">Tutup ✕</button>
       </div>
       <div class="space-y-3 text-xs text-slate-600 leading-relaxed">
-        <p><strong class="text-slate-900">1. Downforce "Murah" (Lantai) vs "Mahal" (Sayap):</strong> <em>Front Splitter</em> dan <em>Rear Diffuser</em> memanfaatkan kesan tanah (<em>ground effect</em>) untuk menjana daya tekan pada nisbah L/D yang sangat tinggi (seretan rendah). <em>Rear Wing</em> pula sangat mudah dilaras untuk mengimbangi <em>Aero Balance</em>, tetapi membayar penalti <em>induced drag</em> yang lebih tinggi.</p>
-        <p><strong class="text-slate-900">2. Dilema Cengkaman Mekanikal vs Kestabilan Platform Aero (Tab 3):</strong> Spring yang lembut (~1.9 Hz) memberi cengkaman mekanikal terbaik di <strong>selekoh perlahan (80 km/j)</strong> atas litar beralun, tetapi gagal menahan mampatan aero dan <em>nose dive</em> semasa brek keras (menyebabkan <em>choking</em> &lt;38 mm atau hilang <em>ground seal</em> pada diffuser). Spring keras (~2.7–3.3 Hz) mengunci platform aero di <strong>selekoh laju (200 km/j)</strong> dan mengecilkan anjakan <strong>&Delta;CoP</strong>.</p>
-        <p><strong class="text-slate-900">3. Keseimbangan CoG vs CoP:</strong> Agihan berat R34 ialah <strong>53% pada gandar hadapan</strong>, yang meletakkan kedudukan Pusat Graviti (<em>CoG</em>) pada <strong>47.0% jarak wheelbase dari gandar hadapan</strong>. Jika Pusat Tekanan (<em>CoP</em>) bergerak ke hadapan <em>CoG</em> (Aero Balance &gt; 53%), kereta mengalami <strong>Oversteer Aerodinamik</strong> yang berbahaya di selekoh laju.</p>
+        <p><strong class="text-slate-900">1. Aerodinamik (Splitter, Diffuser &amp; Wing):</strong> Menjana daya tekan (<em>downforce</em>) secara kuadratik mengikut kelajuan. Lantai bawah menjana downforce "murah" (L/D tinggi), manakala sayap belakang menala keseimbangan <em>CoP</em> pada kos seretan lebih tinggi.</p>
+        <p><strong class="text-slate-900">2. Suspensi &amp; Bar Anti-Oleng (ARB / LLTD):</strong> Kekakuan spring (dipaparkan sebagai Frekuensi Tunggangan <em>f<sub>n</sub></em> dalam Hz) menahan mampatan aero &amp; <em>nose dive</em>. ARB pula menentukan <strong>LLTD (% Pemindahan Beban Sisi Hadapan)</strong> — menetapkan LLTD &gt; 53% (berat hadapan) membina <em>mechanical understeer</em> yang selamat di selekoh perlahan.</p>
+        <p><strong class="text-slate-900">3. Tayar Tak Linear (Pacejka MF 5.2) &amp; Plot K<sub>us</sub>(V):</strong> Tayar mengalami <em>load sensitivity</em> (pekali geseran &mu; menyusut apabila beban naik). Jika <em>Aero Balance</em> terlalu ke hadapan, graf <strong>K<sub>us</sub>(V)</strong> akan melintasi garis sifar pada kelajuan kritikal <strong>V<sub>cross</sub></strong> — menukar kereta daripada <em>understeer</em> mekanikal kepada <em>oversteer</em> aerodinamik!</p>
+        <p><strong class="text-slate-900">4. Imbangan Brek (Brake Bias):</strong> Pada 250 km/j, downforce belakang membenarkan brek belakang bekerja keras. Apabila kelajuan jatuh ke 90 km/j, daya tekan belakang susut lalu bias brek terlalu ke belakang (&lt;56%) akan mengunci tayar belakang (<em>entry spin</em>).</p>
+        <p><strong class="text-slate-900">5. Pacuan ATTESA E-TS AWD (0:100 → 50:50):</strong> Di selekoh perlahan, memindahkan terlalu banyak tork ke depan memakan bulatan cengkaman tayar hadapan. Di selekoh laju, <em>front splitter</em> &amp; <em>canards</em> membesarkan bulatan geseran roda hadapan — membolehkan ATTESA menyalur 30–45% tork depan untuk pecutan keluar selekoh yang padu!</p>
       </div>
     </div>
   </div>

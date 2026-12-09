@@ -136,9 +136,9 @@ export function buildCarAssembly(aeroResult, vizOptions, clippingPlanes) {
   root.name = 'GTR_R34_GT3_Assembly';
 
   const W = 1.84;                             // Lebar R34 GT-R Widebody (m)
-  const WB = CAR_SPECS.wheelbase_mm / 1000;   // 2.78 m
-  const xFrontAxle = -WB / 2;                 // -1.39 m
-  const xRearAxle = WB / 2;                   // +1.39 m
+  const WB = CAR_SPECS.wheelbase_mm / 1000;   // 2.665 m (BNR34 rasmi)
+  const xFrontAxle = -WB / 2;                 // -1.3325 m
+  const xRearAxle = WB / 2;                   // +1.3325 m
   const wheelRadius = 0.335;                  // 670 mm diameter tayar
   const archRadius = 0.385;                   // Ruang gerbang roda (clearance kemas)
 

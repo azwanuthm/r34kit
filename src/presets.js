@@ -1,33 +1,55 @@
-// Spesifikasi asas Nissan Skyline GT-R (R34) GT3 & 4 Pratetap Industri (v7)
+// Spesifikasi Calibrated Nissan Skyline GT-R (BNR34) GT3 & 4 Pratetap Industri (v8 — Fasa 1)
 
 export const CAR_SPECS = {
-  name: 'Nissan Skyline GT-R (R34) — Gaya GT3',
+  name: 'Nissan Skyline GT-R (BNR34) — Gaya GT3',
   codePrefix: 'R34-GT3',
   length_mm: 4600,
   width_mm: 1840,
   height_mm: 1360,
-  wheelbase_mm: 2780,
-  trackWidth_m: 1.62,          // Lebar trek roda untuk kiraan olengan (body roll)
-  frontOverhang_mm: 920,
-  rearOverhang_mm: 900,
-  frontalArea_m2: 2.12,
-  mass_kg: 1350,
-  cogFrontRatio: 0.53,         // 53% agihan berat gandar hadapan (= kedudukan CoG 47% WB dari hadapan)
-  cogHeight_m: 0.44,           // Ketinggian CoG kereta GT3
-  rollCenterHeight_m: 0.08,    // Ketinggian pusat olengan (roll center)
-  enginePower_W: 405000,       // 550 PS (~405 kW)
+  wheelbase_mm: 2665,          // Jarak roda rasmi BNR34 (2.665 m)
+  trackFront_m: 1.650,         // Trek hadapan widebody GT3
+  trackRear_m: 1.660,          // Trek belakang widebody GT3
+  frontOverhang_mm: 970,
+  rearOverhang_mm: 965,
+  frontalArea_m2: 2.05,        // Luas hadapan GT3 BNR34
+  mass_kg: 1285,               // Jisim minimum kelas FIA GT3
+  sprungMass_kg: 1135,         // Jisim tersuspensi (sprung mass)
+  unsprungFront_kg: 76,        // 38 kg x 2 sudut hadapan
+  unsprungRear_kg: 74,         // 37 kg x 2 sudut belakang
+  cogFrontRatio: 0.53,         // 53% agihan berat gandar hadapan (= kedudukan CoG 47.0% WB dari hadapan)
+  cogHeight_m: 0.435,          // Ketinggian CoG keseluruhan
+  sprungCgHeight_m: 0.4482,    // Ketinggian CoG jisim tersuspensi
+  rollCenterFront_m: 0.075,    // Roll center hadapan GT3 (75 mm)
+  rollCenterRear_m: 0.055,     // Roll center belakang GT3 (55 mm)
+  wheelRadius_m: 0.335,        // Jejari tayar slick 18-inci GT3
+  tireVertStiff_Nm: 310000,    // Kekakuan menegak tayar slick (310 N/mm per sudut)
+  enginePower_W: 410000,       // 550 hp (~410 kW) RB26DETT talaan lumba
+  peakTorque_Nm: 600,
   drivetrainEff: 0.88,
   rollingResistance: 0.015,
-  tireMu0: 1.46,               // Pekali geseran asas tayar slick GT3 (beban sifar)
-  tireLoadSens: 0.000014,      // Kepekaan beban tayar (pengurangan mu per Newton Fz)
-  defaultSpringFrontCorner: 98,
-  defaultSpringRearCorner: 92,
+  // Pemalar Pacejka MF 5.2 Ringkas (Tayar Slick GT3 18")
+  Fz0: 3500.0,
+  pDx1: 1.62,
+  pDx2: -0.16,
+  pDy1: 1.56,
+  pDy2: -0.15,
+  Cx: 1.60,
+  Cy: 1.42,
+  pKy1: 24.0,
+  pKy2: 2.15,
+  // Nilai lalai talaan
+  defaultSpringFrontCorner: 165,
+  defaultSpringRearCorner: 155,
+  defaultArbFront: 140,
+  defaultArbRear: 18,
+  defaultBrakeBiasFront: 59.0,
+  defaultAwdFrontPct: 30,
   // Pecahan seretan badan asas (Jumlah baseCd = 0.270)
   baseCdForm: 0.175,
   baseCdFriction: 0.055,
   baseCdCooling: 0.040,
   baseCd: 0.270,
-  baseCdf: -0.05               // Lift ringan badan asas (negatif = lift)
+  baseCdf: -0.05
 };
 
 export const WING_PROFILES = {
@@ -71,15 +93,15 @@ export const PRESETS = {
     id: 'gt3_sepang',
     label: 'GT3 Seimbang (Sepang)',
     badge: 'GT3 FIA',
-    desc: 'Konfigurasi seimbang untuk litar campuran selekoh laju dan laluan lurus panjang. Aero balance ~47% hadapan dengan margin brek selamat.',
+    desc: 'Konfigurasi seimbang BNR34 GT3 (1,285 kg, 3.0 Hz, LLTD 56.7% F) — selamat di selekoh perlahan dan stabil di selekoh laju.',
     params: {
       splitterLength: 115,
-      frontRideHeight: 68,
+      frontRideHeight: 64,
       canards: 1,
       diffuserAngle: 11.5,
       diffuserLength: 580,
       diffuserStrakes: 4,
-      rearRideHeight: 86,
+      rearRideHeight: 80,
       wingEnabled: true,
       wingProfile: 'naca4412',
       wingSpan: 1760,
@@ -92,8 +114,13 @@ export const PRESETS = {
       speedKmh: 200,
       yawDeg: 0.0,
       brakingG: 0.0,
-      springFrontCorner: 98,
-      springRearCorner: 92,
+      throttlePct: 35,
+      springFrontCorner: 165,
+      springRearCorner: 155,
+      arbFront: 140,
+      arbRear: 18,
+      brakeBiasFront: 59.0,
+      awdFrontPct: 30,
       trackSurface: 'bumpy'
     }
   },
@@ -101,15 +128,15 @@ export const PRESETS = {
     id: 'low_drag',
     label: 'Low-Drag (Monza / Le Mans)',
     badge: 'Top Speed',
-    desc: 'Mengutamakan kelajuan maksimum di laluan lurus panjang dengan sayap sudut rendah, splitter sederhana, dan diffuser cekap tanpa seretan berlebihan.',
+    desc: 'Mengutamakan kelajuan maksimum di laluan lurus panjang dengan sayap sudut rendah, splitter sederhana, dan imbangan brek 60% hadapan.',
     params: {
       splitterLength: 82,
-      frontRideHeight: 72,
+      frontRideHeight: 68,
       canards: 0,
       diffuserAngle: 9.5,
       diffuserLength: 560,
       diffuserStrakes: 4,
-      rearRideHeight: 84,
+      rearRideHeight: 80,
       wingEnabled: true,
       wingProfile: 'naca0012',
       wingSpan: 1620,
@@ -122,8 +149,13 @@ export const PRESETS = {
       speedKmh: 260,
       yawDeg: 0.0,
       brakingG: 0.0,
-      springFrontCorner: 92,
-      springRearCorner: 88,
+      throttlePct: 60,
+      springFrontCorner: 150,
+      springRearCorner: 142,
+      arbFront: 130,
+      arbRear: 20,
+      brakeBiasFront: 60.0,
+      awdFrontPct: 25,
       trackSurface: 'smooth'
     }
   },
@@ -131,15 +163,15 @@ export const PRESETS = {
     id: 'time_attack',
     label: 'Time Attack (Max Downforce)',
     badge: 'Max Grip',
-    desc: 'Konfigurasi agresif untuk cengkaman selekoh maksimum: splitter 160 mm, canards berganda, diffuser 12.5°, sayap E423 dan spring keras 132 N/mm.',
+    desc: 'Konfigurasi agresif: splitter 160 mm, canards berganda, diffuser 12.5°, sayap E423, spring keras 205 N/mm & ATTESA 38% hadapan.',
     params: {
       splitterLength: 160,
-      frontRideHeight: 64,
+      frontRideHeight: 62,
       canards: 2,
       diffuserAngle: 12.5,
       diffuserLength: 660,
       diffuserStrakes: 6,
-      rearRideHeight: 88,
+      rearRideHeight: 82,
       wingEnabled: true,
       wingProfile: 'e423',
       wingSpan: 1880,
@@ -152,8 +184,13 @@ export const PRESETS = {
       speedKmh: 200,
       yawDeg: 0.0,
       brakingG: 0.0,
-      springFrontCorner: 132,
-      springRearCorner: 122,
+      throttlePct: 40,
+      springFrontCorner: 205,
+      springRearCorner: 192,
+      arbFront: 155,
+      arbRear: 25,
+      brakeBiasFront: 58.5,
+      awdFrontPct: 38,
       trackSurface: 'smooth'
     }
   },
@@ -161,15 +198,15 @@ export const PRESETS = {
     id: 'street_baseline',
     label: 'Jalanan (Baseline Tanpa Kit)',
     badge: 'Rujukan',
-    desc: 'Nissan Skyline GT-R R34 standard tanpa racing kit. Menjana daya angkat bersih (lift) ringan — gunakan sebagai rujukan "Sebelum vs Selepas".',
+    desc: 'BNR34 standard tanpa racing kit (spring lembut 62 N/mm ~2.1 Hz). Menjana daya angkat bersih — rujukan "Sebelum vs Selepas".',
     params: {
       splitterLength: 0,
-      frontRideHeight: 110,
+      frontRideHeight: 105,
       canards: 0,
       diffuserAngle: 2.0,
       diffuserLength: 320,
       diffuserStrakes: 0,
-      rearRideHeight: 115,
+      rearRideHeight: 110,
       wingEnabled: false,
       wingProfile: 'naca0012',
       wingSpan: 1500,
@@ -182,8 +219,13 @@ export const PRESETS = {
       speedKmh: 200,
       yawDeg: 0.0,
       brakingG: 0.0,
-      springFrontCorner: 52,
-      springRearCorner: 48,
+      throttlePct: 25,
+      springFrontCorner: 62,
+      springRearCorner: 58,
+      arbFront: 55,
+      arbRear: 14,
+      brakeBiasFront: 62.0,
+      awdFrontPct: 20,
       trackSurface: 'bumpy'
     }
   }
@@ -196,34 +238,38 @@ export const TRACK_SCENARIOS = {
     desc: 'Kelajuan tinggi 260 km/j — menguji penalti drag, tork angguk seretan (nose-up), dan mampatan suspensi.',
     speedKmh: 260,
     brakingG: 0.0,
+    throttlePct: 90,
     drsActive: false,
     airbrakeActive: false
   },
   corner: {
     id: 'corner',
     label: 'Selekoh Laju',
-    desc: 'Selekoh 200 km/j — menguji keseimbangan CoP vs CoG dan kehilangan kedap lantai akibat olengan casis (body roll).',
+    desc: 'Selekoh 200 km/j — perhatikan interaksi LLTD (ARB), Pacejka MF 5.2, dan kestabilan K_us(V).',
     speedKmh: 200,
     brakingG: 0.0,
+    throttlePct: 40,
     drsActive: false,
     airbrakeActive: false
   },
   braking: {
     id: 'braking',
     label: 'Brek Keras (1.4G)',
-    desc: 'Zon brek pertengahan 160 km/j — hidung menjunam (risiko choking), ekor terangkat (hilang ground seal), Airbrake membantu kestabilan.',
+    desc: 'Trail-braking 160 km/j — perhatikan nisbah beban brek depan vs belakang pada Bulatan Geseran 4 Tayar!',
     speedKmh: 160,
     brakingG: 1.4,
+    throttlePct: 0,
     drsActive: false,
     airbrakeActive: true
   },
-  drs_zone: {
-    id: 'drs_zone',
-    label: 'Zon DRS Aktif',
-    desc: 'Flap sayap belakang dibuka (-12°) untuk memotong drag di laluan lurus — perhatikan anjakan CoP ke hadapan!',
-    speedKmh: 270,
+  corner_exit: {
+    id: 'corner_exit',
+    label: 'Keluar Selekoh AWD',
+    desc: 'Pecutan 100% pendikit keluar selekoh 160 km/j — lihat bagaimana front downforce membolehkan ATTESA agih tork ke roda hadapan.',
+    speedKmh: 160,
     brakingG: 0.0,
-    drsActive: true,
+    throttlePct: 100,
+    drsActive: false,
     airbrakeActive: false
   }
 };
