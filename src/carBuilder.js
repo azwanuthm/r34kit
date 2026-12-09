@@ -687,7 +687,7 @@ export function buildCarAssembly(aeroResult, vizOptions, clippingPlanes) {
     cogMarker.position.set(xCoG, hMid + 1.36, 0);
     vecGroup.add(cogMarker);
 
-    const copHex = aeroResult.aeroBalanceFrontPct > 53.5 ? '#EF4444' : '#06B6D4';
+    const copHex = (!aeroResult.aeroBalanceValid || aeroResult.aeroBalanceFrontPct > 53.5) ? '#EF4444' : '#06B6D4';
     const copMarker = new THREE.Mesh(
       new THREE.SphereGeometry(0.075, 16, 16),
       new THREE.MeshStandardMaterial({ color: copHex, emissive: copHex, emissiveIntensity: 0.5 })
@@ -723,13 +723,13 @@ export function buildCarAssembly(aeroResult, vizOptions, clippingPlanes) {
     );
 
     // 2. Callout Aero Balance (Atas Bumbung Tengah)
-    const balAccent = aeroResult.aeroBalanceFrontPct > 53.5 ? '#EF4444' : aeroResult.aeroBalanceFrontPct < 39.0 ? '#F59E0B' : '#10B981';
+    const balAccent = aeroResult.status === 'danger' ? '#EF4444' : aeroResult.status === 'warn' ? '#F59E0B' : '#10B981';
     addCalloutWithLeader(
       vecGroup,
       new THREE.Vector3((xCoG + xCoP) * 0.5, hMid + 1.42, 0),
       new THREE.Vector3(-0.15, hMid + 2.02, 0),
-      `AERO BALANCE: ${aeroResult.balanceVerdict.split(' (')[0].toUpperCase()}`,
-      `${aeroResult.aeroBalanceFrontPct.toFixed(1)}% F · DF ${aeroResult.downforceKgf.toFixed(0)} kgf`,
+      `AERO: ${aeroResult.balanceVerdict.split(' (')[0].toUpperCase()}`,
+      `${aeroResult.aeroBalanceLabel} · DF ${aeroResult.downforceKgf.toFixed(0)} kgf`,
       balAccent
     );
 

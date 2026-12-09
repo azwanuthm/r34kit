@@ -168,17 +168,21 @@ function updateAll() {
   document.getElementById('val-brakingG').textContent = `${p.brakingG.toFixed(1)} G`;
 
   // Telemetri Platform di Tab 3
-  document.getElementById('lbl-cop-pos').textContent = `● CoP: ${res.copFromFrontPct.toFixed(1)}%`;
+  document.getElementById('lbl-cop-pos').textContent = res.aeroBalanceValid
+    ? `● CoP: ${res.copFromFrontPct.toFixed(1)}% WB`
+    : `● CoP: ${res.aeroBalanceLabel}`;
   document.getElementById('bar-cop-pin').style.left = `${Math.max(5, Math.min(95, res.copFromFrontPct))}%`;
 
   const absDelta = Math.abs(res.deltaCopPct);
   const dirStr = absDelta < 0.2 ? '' : res.deltaCopPct < 0 ? ' ke Depan' : ' ke Blkg';
   const deltaEl = document.getElementById('val-deltaCop');
-  deltaEl.textContent = `${absDelta.toFixed(1)}%${dirStr} (${res.pitchStabilityLabel})`;
-  deltaEl.className = `font-mono font-semibold ${absDelta > 3.5 ? 'text-amber-300' : 'text-emerald-300'}`;
+  deltaEl.textContent = res.aeroBalanceValid
+    ? `${absDelta.toFixed(1)}%${dirStr} (${res.pitchStabilityLabel})`
+    : res.pitchStabilityLabel;
+  deltaEl.className = `font-mono font-semibold ${(!res.aeroBalanceValid || absDelta > 3.5) ? 'text-amber-300' : 'text-emerald-300'}`;
 
-  document.getElementById('val-squatF').textContent = `${res.squatFront_mm.toFixed(1)} mm`;
-  document.getElementById('val-squatR').textContent = `${res.squatRear_mm.toFixed(1)} mm`;
+  document.getElementById('val-squatF').textContent = `${res.squatFront_mm.toFixed(1)} mm (Brek: ${res.hf_brake_check_mm.toFixed(0)}mm)`;
+  document.getElementById('val-squatR').textContent = `${res.squatRear_mm.toFixed(1)} mm (Roll: ${res.rollDeg200.toFixed(1)}°)`;
 
   // Bar "Downforce Murah vs Mahal"
   const uPct = Math.round(res.underbodySharePct);
@@ -192,10 +196,12 @@ function updateAll() {
 
   // Kad Metrik Gelap (Kanan Bawah)
   document.getElementById('m-df').textContent = `${res.totalDownforce.toFixed(0)} N (${res.downforceKgf.toFixed(0)} kgf)`;
-  document.getElementById('m-source').textContent = `${uPct}% Lantai · ${upPct}% Atas`;
+  document.getElementById('m-source').textContent = (res.dfUnderbody + res.dfUpper) > 20 ? `${uPct}% Lantai · ${upPct}% Atas` : 'Tiada Kit Aktif';
   document.getElementById('m-drag').textContent = `${res.totalDrag.toFixed(0)} N · L/D ${res.ldRatio.toFixed(2)}`;
-  document.getElementById('m-bal').textContent = `${res.aeroBalanceFrontPct.toFixed(1)}% F (${res.deltaCopPct >= 0 ? '+' : ''}${res.deltaCopPct.toFixed(1)}%)`;
-  document.getElementById('m-rh').textContent = `${res.hf_dyn_mm.toFixed(0)}/${res.hr_dyn_mm.toFixed(0)} mm · ${res.fnAvgHz.toFixed(1)} Hz`;
+  document.getElementById('m-bal').textContent = res.aeroBalanceValid
+    ? `${res.aeroBalanceFrontPct.toFixed(1)}% F (${res.deltaCopPct >= 0 ? '+' : ''}${res.deltaCopPct.toFixed(1)}%)`
+    : res.aeroBalanceLabel;
+  document.getElementById('m-rh').textContent = `${res.hf_dyn_mm.toFixed(0)}/${res.hr_dyn_mm.toFixed(0)} (${res.hf_brake_check_mm.toFixed(0)}) · ${res.fnAvgHz.toFixed(1)}Hz`;
   document.getElementById('m-corner').textContent = `${res.corneringG80.toFixed(2)} G · ${res.corneringG200.toFixed(2)} G`;
   document.getElementById('m-perf').textContent = `${res.vMaxKmh.toFixed(0)} km/j · ${res.brakingDist200to80_m.toFixed(1)} m`;
 
@@ -206,12 +212,12 @@ function updateAll() {
     banner.className = 'pointer-events-auto px-4 py-1 rounded-full text-[11px] font-semibold tracking-wide shadow-sm border bg-rose-50/95 text-rose-800 border-rose-200';
     banner.textContent = `AMARAN FIZIK — ${res.warnings[0]?.title.toUpperCase() || res.balanceVerdict.toUpperCase()}`;
     mBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/30';
-    mBadge.textContent = 'STALL / KRITIKAL';
+    mBadge.textContent = 'KRITIKAL';
   } else if (res.status === 'warn') {
     banner.className = 'pointer-events-auto px-4 py-1 rounded-full text-[11px] font-semibold tracking-wide shadow-sm border bg-amber-50/95 text-amber-800 border-amber-200';
-    banner.textContent = `PERHATIAN — ${res.balanceVerdict.toUpperCase()} (${res.aeroBalanceFrontPct.toFixed(1)}% HADAPAN)`;
+    banner.textContent = `PERHATIAN — ${res.balanceVerdict.toUpperCase()} (${res.aeroBalanceLabel})`;
     mBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30';
-    mBadge.textContent = 'PERHATIAN';
+    mBadge.textContent = res.balanceMode === 'net_lift' ? 'DAYA ANGKAT' : 'PERHATIAN';
   } else {
     banner.className = 'pointer-events-auto px-4 py-1 rounded-full text-[11px] font-semibold tracking-wide shadow-sm border bg-emerald-50/95 text-emerald-800 border-emerald-200';
     banner.textContent = `${res.balanceVerdict.toUpperCase()} — ALIRAN LANCAR (${p.speedKmh} KM/J · L/D ${res.ldRatio.toFixed(2)})`;

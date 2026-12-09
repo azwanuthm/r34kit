@@ -35,7 +35,7 @@ export function exportSpeedSweepCSV(params) {
     r.downforceKgf.toFixed(1),
     r.dragN.toFixed(1),
     r.ldRatio.toFixed(3),
-    r.aeroBalanceFrontPct.toFixed(1),
+    (r.aeroBalanceFrontPct !== null ? Number(r.aeroBalanceFrontPct).toFixed(1) : 'N/A'),
     r.hf_dyn_mm.toFixed(1),
     r.hr_dyn_mm.toFixed(1)
   ].join(','));
@@ -68,8 +68,8 @@ export function exportParamsTXT(res) {
     `Total Downforce       : ${res.totalDownforce.toFixed(1)} N (${res.downforceKgf.toFixed(1)} kgf)`,
     `Total Drag            : ${res.totalDrag.toFixed(1)} N (Cd = ${res.totalCd.toFixed(3)})`,
     `Nisbah L/D            : ${res.ldRatio.toFixed(2)}`,
-    `Aero Balance (Hadapan): ${res.aeroBalanceFrontPct.toFixed(1)}% (${res.balanceVerdict})`,
-    `CoP vs CoG (% WB)     : ${res.copFromFrontPct.toFixed(1)}% vs ${res.cogFromFrontPct.toFixed(1)}%`,
+    `Aero Balance (Hadapan): ${res.aeroBalanceLabel} (${res.balanceVerdict})`,
+    `CoP vs CoG (% WB)     : ${res.aeroBalanceValid ? res.copFromFrontPct.toFixed(1) + '%' : 'N/A'} vs 47.0% WB (53% Berat Hadapan)`,
     `Spring Hadapan (k_f)  : ${p.springFrontCorner} N/mm/sudut (${res.fnFrontHz.toFixed(2)} Hz)`,
     `Spring Belakang (k_r) : ${p.springRearCorner} N/mm/sudut (${res.fnRearHz.toFixed(2)} Hz)`,
     `Permukaan Litar       : ${p.trackSurface === 'bumpy' ? 'Beralun (Bumpy)' : 'Licin (Smooth)'}`,
@@ -77,7 +77,9 @@ export function exportParamsTXT(res) {
     `Anjakan CoP (ΔCoP)    : ${res.deltaCopPct >= 0 ? '+' : ''}${res.deltaCopPct.toFixed(1)}% (${res.pitchStabilityLabel})`,
     `Kepekaan Tayar mu_eff : ${res.muEff200.toFixed(3)}`,
     `Anggaran V_max        : ${res.vMaxKmh.toFixed(1)} km/j`,
-    `Selekoh 80 / 200 km/j : ${res.corneringG80.toFixed(2)} G / ${res.corneringG200.toFixed(2)} G`
+    `Selekoh 80 / 200 km/j : ${res.corneringG80.toFixed(2)} G / ${res.corneringG200.toFixed(2)} G (Roll 200: ${res.rollDeg200.toFixed(2)}°)`,
+    `Tork Angguk Seretan   : ${res.dragPitchTransferN.toFixed(0)} N (nose-up)`,
+    `Semakan Brek 1.4G@200 : h_f = ${res.hf_brake_check_mm.toFixed(1)} mm`
   ];
   downloadBlob(new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' }), 'GTR_R34_GT3_Parameters.txt');
 }
@@ -132,10 +134,10 @@ export function exportLearningReportHTML(res) {
     <!-- Penanda CoG & CoP -->
     <line x1="${xCoG_svg.toFixed(1)}" y1="42" x2="${xCoG_svg.toFixed(1)}" y2="154" stroke="#f59e0b" stroke-dasharray="3,2" stroke-width="1.3"/>
     <circle cx="${xCoG_svg.toFixed(1)}" cy="42" r="5" fill="#f59e0b" stroke="#fff" stroke-width="1.2"/>
-    <text x="${(xCoG_svg - 8).toFixed(1)}" y="37" text-anchor="end" font-size="9.2" font-weight="700" fill="#b45309">CoG (${res.cogFromFrontPct.toFixed(0)}%)</text>
+    <text x="${(xCoG_svg - 8).toFixed(1)}" y="37" text-anchor="end" font-size="9.2" font-weight="700" fill="#b45309">CoG (47% WB)</text>
     <line x1="${xCoP_svg.toFixed(1)}" y1="42" x2="${xCoP_svg.toFixed(1)}" y2="154" stroke="#06b6d4" stroke-dasharray="3,2" stroke-width="1.3"/>
-    <circle cx="${xCoP_svg.toFixed(1)}" cy="42" r="5" fill="${res.aeroBalanceFrontPct > 53.5 ? '#ef4444' : '#06b6d4'}" stroke="#fff" stroke-width="1.2"/>
-    <text x="${(xCoP_svg + 8).toFixed(1)}" y="37" text-anchor="start" font-size="9.2" font-weight="700" fill="#0e7490">CoP (${res.copFromFrontPct.toFixed(0)}%)</text>
+    <circle cx="${xCoP_svg.toFixed(1)}" cy="42" r="5" fill="${(!res.aeroBalanceValid || res.aeroBalanceFrontPct > 53.5) ? '#ef4444' : '#06b6d4'}" stroke="#fff" stroke-width="1.2"/>
+    <text x="${(xCoP_svg + 8).toFixed(1)}" y="37" text-anchor="start" font-size="9.2" font-weight="700" fill="#0e7490">${res.aeroBalanceValid ? `CoP (${res.copFromFrontPct.toFixed(0)}% WB)` : 'CoP (N/A)'}</text>
     <text x="215" y="175" text-anchor="middle" font-size="9.5" fill="#475569">Wheelbase = 2,780 mm | CoP di belakang CoG = Stabil</text>
 
     <!-- Pemisah ke 3 Keratan Komponen -->
@@ -316,23 +318,30 @@ export function exportLearningReportHTML(res) {
   // =========================================================================
   // SIMULASI AUTOMATIK "WHAT-IF TRADE-OFF"
   // =========================================================================
-  const whatIfCases = [
+  const whatIfCases = p.wingEnabled ? [
     { label: 'Keraskan Spring +30% (k_f & k_r)', r: solveCarAero({ ...p, springFrontCorner: Math.min(160, Math.round(p.springFrontCorner * 1.3)), springRearCorner: Math.min(160, Math.round(p.springRearCorner * 1.3)) }) },
-    { label: 'Tambah +5° Sudut Rear Wing', r: solveCarAero({ ...p, wingEnabled: true, wingAoA: Math.min(24, p.wingAoA + 5), drsActive: false, airbrakeActive: false }) },
+    { label: 'Tambah +5° Sudut Rear Wing', r: solveCarAero({ ...p, wingAoA: Math.min(24, p.wingAoA + 5), drsActive: false, airbrakeActive: false }) },
     { label: 'Tambah +5° Sudut Rear Diffuser', r: solveCarAero({ ...p, diffuserAngle: Math.min(24, p.diffuserAngle + 5) }) },
-    { label: 'Aktifkan DRS (-12° Flap Sayap)', r: solveCarAero({ ...p, wingEnabled: true, drsActive: true, airbrakeActive: false }) }
+    { label: 'Aktifkan DRS (-12° Flap Sayap)', r: solveCarAero({ ...p, drsActive: true, airbrakeActive: false }) }
+  ] : [
+    { label: 'Keraskan Spring +30% (k_f & k_r)', r: solveCarAero({ ...p, springFrontCorner: Math.min(160, Math.round(p.springFrontCorner * 1.3)), springRearCorner: Math.min(160, Math.round(p.springRearCorner * 1.3)) }) },
+    { label: 'Tambah Front Splitter (+115 mm)', r: solveCarAero({ ...p, splitterLength: Math.min(180, p.splitterLength + 115) }) },
+    { label: 'Tambah Rear Diffuser (+8° & 4 Strakes)', r: solveCarAero({ ...p, diffuserAngle: Math.min(24, p.diffuserAngle + 8), diffuserStrakes: 4 }) },
+    { label: 'Pasang Rear Wing GT3 (NACA 4412, 9°)', r: solveCarAero({ ...p, wingEnabled: true, wingProfile: 'naca4412', wingAoA: 9.0, drsActive: false, airbrakeActive: false }) }
   ];
 
   // =========================================================================
   // AUDIT NIAT REKA BENTUK VS REALITI FIZIK (4 KAD AUTOMATIK)
   // =========================================================================
   const auditCards = [];
-  if (res.totalDownforce < 100) {
-    auditCards.push({ ok: true, title: 'Mod Baseline Tanpa Racing Kit', body: 'Badan standard R34 menghasilkan lift ringan (-62 N). Gunakan mod ini sebagai rujukan untuk mengukur keberkesanan kit aerodinamik.' });
-  } else if (res.aeroBalanceFrontPct >= 40 && res.aeroBalanceFrontPct <= 50.5) {
-    auditCards.push({ ok: true, title: `Imbangan Aero Seimbang (${res.aeroBalanceFrontPct.toFixed(1)}% F)`, body: 'Pusat Tekanan (CoP) berada sedikit di belakang CoG (47%), memberi kestabilan selekoh laju tanpa ekor liar.' });
+  if (res.balanceMode === 'net_lift') {
+    auditCards.push({ ok: false, title: `Daya Angkat Bersih / Net Lift (${res.totalDownforce.toFixed(0)} N)`, body: 'Tanpa racing kit aktif, badan kereta menjana lift bersih (L/D negatif) yang mengurangkan cengkaman tayar pada kelajuan tinggi. Gunakan sebagai rujukan "Sebelum vs Selepas".' });
+  } else if (!res.aeroBalanceValid) {
+    auditCards.push({ ok: false, title: `Imbangan Gandar Bercanggah (${res.aeroBalanceLabel})`, body: `Satu gandar mengalami lift manakala satu lagi menekan (Depan ${res.F_df_front.toFixed(0)} N, Belakang ${res.F_df_rear.toFixed(0)} N). Ini sangat berbahaya pada kelajuan tinggi.` });
+  } else if (res.aeroBalanceFrontPct >= 40 && res.aeroBalanceFrontPct <= 50.5 && res.totalDownforce > 200) {
+    auditCards.push({ ok: true, title: `Imbangan Aero Seimbang (${res.aeroBalanceLabel})`, body: 'Pusat Tekanan (CoP) berada sedikit di belakang CoG (47.0% WB dari hadapan = 53% agihan berat hadapan), memberi kestabilan selekoh laju tanpa ekor liar.' });
   } else {
-    auditCards.push({ ok: false, title: `Amaran Imbangan Aero (${res.balanceVerdict})`, body: `Agihan ${res.aeroBalanceFrontPct.toFixed(1)}% hadapan terkeluar daripada zon ideal GT3 (42%–49%). Laras nisbah Front Splitter vs Rear Wing.` });
+    auditCards.push({ ok: false, title: `Amaran Imbangan Aero (${res.balanceVerdict})`, body: `Agihan ${res.aeroBalanceLabel} terkeluar daripada zon ideal GT3 (41%–50% F). Laras nisbah Front Splitter vs Rear Wing.` });
   }
 
   if (res.components.diffuser.stalled) {
@@ -342,9 +351,11 @@ export function exportLearningReportHTML(res) {
   }
 
   if (res.porpoisingRisk || res.components.splitter.choked) {
-    auditCards.push({ ok: false, title: `Risiko Choking / Porpoising (h_f = ${res.hf_dyn_mm.toFixed(0)} mm)`, body: 'Mampatan suspensi pada kelajuan tinggi merendahkan splitter di bawah 38 mm. Naikkan front ride height statik atau kekakuan spring.' });
+    auditCards.push({ ok: false, title: `Risiko Choking / Porpoising (h_f = ${res.hf_dyn_mm.toFixed(1)} mm)`, body: 'Mampatan suspensi pada kelajuan tinggi merendahkan splitter di bawah 38 mm. Naikkan front ride height statik atau kekakuan spring.' });
+  } else if (res.brakingZoneChokeRisk) {
+    auditCards.push({ ok: false, title: `Amaran Choking Zon Brek (h_f,brek = ${res.hf_brake_check_mm.toFixed(1)} mm)`, body: `Walaupun garis lurus (${res.hf_dyn_mm.toFixed(1)} mm) selamat, brek keras 1.4G @ 200 km/j memampatkan hidung ke ${res.hf_brake_check_mm.toFixed(1)} mm (<38 mm).` });
   } else {
-    auditCards.push({ ok: true, title: `Ground Effect Splitter Selamat (h_f = ${res.hf_dyn_mm.toFixed(0)} mm)`, body: `Ketinggian dinamik kekal di atas ambang 38 mm dengan sudut rake ${res.rakeDeg.toFixed(2)}° yang menyokong aliran bawah lantai.` });
+    auditCards.push({ ok: true, title: `Platform Splitter & Zon Brek Selamat (h_f = ${res.hf_dyn_mm.toFixed(1)} mm)`, body: `Ketinggian dinamik dan zon brek 1.4G (${res.hf_brake_check_mm.toFixed(1)} mm) kedua-duanya kekal di atas ambang choking 38 mm.` });
   }
 
   if (p.wingEnabled && res.components.wing.stalled) {
@@ -354,7 +365,7 @@ export function exportLearningReportHTML(res) {
   }
 
   // Kedudukan pin Sanity Check Gauges (0..100%)
-  const pinBal = Math.max(2, Math.min(98, res.aeroBalanceFrontPct));
+  const pinBal = res.aeroBalanceValid ? Math.max(2, Math.min(98, res.aeroBalanceFrontPct)) : 50;
   const pinLD = Math.max(2, Math.min(98, (res.ldRatio / 4.5) * 100));
   const pinDiff = Math.max(2, Math.min(98, (p.diffuserAngle / 22) * 100));
   const pinRh = Math.max(2, Math.min(98, ((res.hf_dyn_mm - 20) / 100) * 100));
@@ -449,7 +460,7 @@ export function exportLearningReportHTML(res) {
     <div class="kpi-card"><div class="k-lbl">Downforce</div><div class="k-val">${res.downforceKgf.toFixed(0)} kgf</div></div>
     <div class="kpi-card"><div class="k-lbl">Drag / C<sub>D</sub></div><div class="k-val">${res.totalCd.toFixed(3)}</div></div>
     <div class="kpi-card"><div class="k-lbl">Nisbah L/D</div><div class="k-val">${res.ldRatio.toFixed(2)}</div></div>
-    <div class="kpi-card"><div class="k-lbl">Aero Balance</div><div class="k-val">${res.aeroBalanceFrontPct.toFixed(1)}% F</div></div>
+    <div class="kpi-card"><div class="k-lbl">Aero Balance</div><div class="k-val" style="font-size:${res.aeroBalanceValid ? '14px' : '11.5px'}">${res.aeroBalanceLabel}</div></div>
     <div class="kpi-card"><div class="k-lbl">Selekoh (200)</div><div class="k-val">${res.corneringG.toFixed(2)} G</div></div>
     <div class="kpi-card"><div class="k-lbl">Status</div><div class="k-val" style="font-size:11.5px;">${statusBadge}</div></div>
   </div>
@@ -462,7 +473,7 @@ export function exportLearningReportHTML(res) {
       <li><strong>Misi Litar &amp; Konfigurasi:</strong> ${CAR_SPECS.name} (${CAR_SPECS.mass_kg} kg, 550 PS) pada kelajuan rujukan <strong>${p.speedKmh} km/j</strong> — menghasilkan <strong>${res.totalDownforce.toFixed(0)} N (${res.downforceKgf.toFixed(0)} kgf)</strong> daya tekan dengan kelajuan puncak anggaran <strong>${res.vMaxKmh.toFixed(0)} km/j</strong>.</li>
       <li><strong>Strategi Aero Hadapan:</strong> Unjuran <em>Front Splitter</em> <strong>${p.splitterLength} mm</strong> pada ketinggian dinamik <strong>${res.hf_dyn_mm.toFixed(1)} mm</strong> bersama <strong>${p.canards === 0 ? 'tiada canards' : p.canards === 1 ? 'canards tunggal' : 'canards berganda'}</strong> untuk menjana sedutan <em>ground effect</em> dan menepis pusaran tayar hadapan (<em>front wheel wake</em>).</li>
       <li><strong>Strategi Aero Belakang &amp; Interaksi:</strong> <em>Rear Diffuser</em> sudut <strong>${p.diffuserAngle.toFixed(1)}°</strong> (${p.diffuserStrakes} <em>strakes</em>) berganding dengan <em>Rear Wing</em> ${p.wingEnabled ? `<strong>${prof.name}</strong> (α<sub>eff</sub> = ${res.components.wing.effAoA.toFixed(1)}°, endplate ${p.endplateSize})` : '<strong>tidak dipasang</strong>'} yang menyumbang kesan <em>upwash pumping</em> <strong>+${(res.components.wing.upwashBoost * 100).toFixed(0)}%</strong> kepada diffuser.</li>
-      <li><strong>Strategi Suspensi &amp; Kestabilan:</strong> Mampatan suspensi menghasilkan sudut <em>rake</em> dinamik <strong>${res.rakeDeg.toFixed(2)}°</strong> dan kedudukan <em>CoP</em> pada <strong>${res.copFromFrontPct.toFixed(1)}%</strong> wheelbase berbanding <em>CoG</em> tetap pada <strong>47.0%</strong> (${res.balanceVerdict}).</li>
+      <li><strong>Strategi Suspensi &amp; Kestabilan:</strong> Mampatan suspensi menghasilkan sudut <em>rake</em> dinamik <strong>${res.rakeDeg.toFixed(2)}°</strong> dan kedudukan <em>CoP</em> pada <strong>${res.aeroBalanceValid ? res.copFromFrontPct.toFixed(1) + '% WB' : res.aeroBalanceLabel}</strong> berbanding <em>CoG</em> tetap pada <strong>47.0% WB dari hadapan (53% agihan berat hadapan)</strong> (${res.balanceVerdict}).</li>
     </ul>
   </div>
   <p>Kereta lumba GT3 ialah <strong>sayap kapal terbang terbalik yang bergerak sangat rapat dengan permukaan jalan</strong>. Empat prinsip fizikal berikut menjelaskan <em>mengapa</em> setiap tetapan racing kit wujud:</p>
@@ -494,7 +505,7 @@ export function exportLearningReportHTML(res) {
     <tr><td><strong>Downforce (F<sub>DF</sub>) &amp; C<sub>DF</sub></strong></td><td>Daya aerodinamik yang menekan kereta ke permukaan jalan. Ia menambah cengkaman tayar di selekoh tanpa menambah jisim inersia kereta (<em>F<sub>DF</sub> = ½ ρ V² A C<sub>DF</sub></em>).</td></tr>
     <tr><td><strong>Pekali Tekanan (C<sub>p</sub>)</strong></td><td>Ukuran tak berdimensi tekanan setempat berbanding tekanan aliran bebas: <em>C<sub>p</sub> = (p − p<sub>∞</sub>) / q</em>. Nilai <strong>C<sub>p</sub> negatif</strong> bermakna zon sedutan (menjana downforce).</td></tr>
     <tr><td><strong>Nisbah Kecekapan (L/D)</strong></td><td>Nisbah jumlah <em>Downforce</em> kepada jumlah <em>Drag</em>. Kereta GT3 yang cekap mencapai <strong>L/D = 2.2 hingga 3.8</strong>.</td></tr>
-    <tr><td><strong>CoG vs CoP &amp; Aero Balance</strong></td><td><strong>CoG</strong> ialah pusat jisim kereta (tetap 53% hadapan untuk R34). <strong>CoP</strong> ialah titik paduan daya aerodinamik. Jika <em>CoP</em> berada di hadapan <em>CoG</em>, kereta cenderung <strong>Oversteer (ekor liar)</strong> di selekoh laju.</td></tr>
+    <tr><td><strong>CoG vs CoP &amp; Aero Balance</strong></td><td><strong>CoG</strong> ialah pusat jisim kereta: agihan berat R34 ialah <strong>53% pada gandar hadapan</strong>, bersamaan kedudukan longitudinal <strong>47.0% wheelbase dari gandar hadapan</strong>. <strong>CoP</strong> ialah titik paduan daya aerodinamik. Jika <em>CoP</em> berada di hadapan <em>CoG</em>, kereta cenderung <strong>Oversteer (ekor liar)</strong> di selekoh laju.</td></tr>
     <tr><td><strong>Sudut Rake (°)</strong></td><td>Beza ketinggian gandar belakang berbanding hadapan (<em>h<sub>r</sub> − h<sub>f</sub></em>). Rake positif menjadikan keseluruhan lantai bawah bertindak sebagai saluran diffuser gergasi.</td></tr>
     <tr><td><strong>Cabin Wake &amp; Wheel Wake</strong></td><td>Zon udara gelora berhalaju rendah di belakang bumbung (mengurangkan tekanan dinamik di tengah sayap belakang) dan di belakang tayar berputar (mengganggu sisi lantai dan diffuser).</td></tr>
     <tr><td><strong>Tire Load Sensitivity (μ<sub>eff</sub>)</strong></td><td>Sifat fizikal getah tayar di mana pekali geseran μ menurun sedikit apabila beban menegak <em>F<sub>z</sub></em> bertambah (pulangan menyusut bagi setiap kilogram downforce tambahan).</td></tr>
@@ -534,7 +545,7 @@ export function exportLearningReportHTML(res) {
     <tr><td><strong>Rear Diffuser &amp; Lantai Rata</strong></td><td>${res.components.diffuser.df.toFixed(0)} N</td><td>${res.components.diffuser.drag.toFixed(0)} N</td><td>+0.78 (Belakang)</td><td>AR = ${res.components.diffuser.areaRatio.toFixed(2)}, ${p.diffuserStrakes} strakes</td></tr>
     <tr><td><strong>Rear Wing (16-Stesen)</strong></td><td>${res.components.wing.df.toFixed(0)} N</td><td>${res.components.wing.drag.toFixed(0)} N</td><td>+1.24 (Belakang)</td><td>${p.wingEnabled ? `Upwash boost diffuser +${(res.components.wing.upwashBoost * 100).toFixed(0)}%` : 'Tidak dipasang'}</td></tr>
     <tr><td><strong>Badan Asas GT-R R34</strong></td><td>${res.components.body.df.toFixed(0)} N</td><td>${res.components.body.drag.toFixed(0)} N</td><td>+0.50 (Tengah)</td><td>Form ${res.components.body.dragForm.toFixed(0)}N + Geseran ${res.components.body.dragFriction.toFixed(0)}N + Penyejukan ${res.components.body.dragCooling.toFixed(0)}N</td></tr>
-    <tr class="row-sum"><td>JUMLAH KESELURUHAN</td><td>${res.totalDownforce.toFixed(0)} N (${res.downforceKgf.toFixed(0)} kgf)</td><td>${res.totalDrag.toFixed(0)} N (C<sub>D</sub>=${res.totalCd.toFixed(3)})</td><td>CoP: ${res.copFromFrontPct.toFixed(1)}%</td><td>L/D = ${res.ldRatio.toFixed(2)} | ${res.balanceVerdict}</td></tr>
+    <tr class="row-sum"><td>JUMLAH KESELURUHAN</td><td>${res.totalDownforce.toFixed(0)} N (${res.downforceKgf.toFixed(0)} kgf)</td><td>${res.totalDrag.toFixed(0)} N (C<sub>D</sub>=${res.totalCd.toFixed(3)})</td><td>${res.aeroBalanceValid ? `CoP: ${res.copFromFrontPct.toFixed(1)}% WB` : res.aeroBalanceLabel}</td><td>L/D = ${res.ldRatio.toFixed(2)} | ${res.balanceVerdict}</td></tr>
   </table>
 
   <!-- BAHAGIAN 5: PENGIRAAN LANGKAH DEMI LANGKAH, SANITY CHECK & WHAT-IF -->
@@ -547,20 +558,20 @@ export function exportLearningReportHTML(res) {
     <p><strong>b) Imbangan Momen &amp; Gandingan Aero–Suspensi (k<sub>f</sub> = ${p.springFrontCorner} N/mm [${res.fnFrontHz.toFixed(2)} Hz], k<sub>r</sub> = ${p.springRearCorner} N/mm [${res.fnRearHz.toFixed(2)} Hz]):</strong><br/>
       F<sub>DF,depan</sub> = <span class="mono">${res.F_df_front.toFixed(0)} N</span> (Mampatan ${res.squatFront_mm.toFixed(1)} mm → h<sub>f</sub> = ${res.hf_dyn_mm.toFixed(1)} mm) &nbsp;|&nbsp;
       F<sub>DF,belakang</sub> = <span class="mono">${res.F_df_rear.toFixed(0)} N</span> (Mampatan ${res.squatRear_mm.toFixed(1)} mm → h<sub>r</sub> = ${res.hr_dyn_mm.toFixed(1)} mm)<br/>
-      Aero Balance = <span class="mono">${res.aeroBalanceFrontPct.toFixed(1)}% Hadapan</span> &nbsp;|&nbsp;
+      Aero Balance = <span class="mono">${res.aeroBalanceLabel}</span> &nbsp;|&nbsp; Tork Angguk Seretan = <span class="mono">-${res.dragPitchTransferN.toFixed(0)} N (Depan) / +${res.dragPitchTransferN.toFixed(0)} N (Blkg)</span> &nbsp;|&nbsp;
       Anjakan ΔCoP = <span class="mono">${res.deltaCopPct >= 0 ? '+' : ''}${res.deltaCopPct.toFixed(1)}% (${res.pitchStabilityLabel})</span> &nbsp;|&nbsp;
       Sumber DF = <span class="mono">${res.underbodySharePct.toFixed(0)}% Lantai (L/D ${res.underbodyLD.toFixed(1)}) vs ${res.upperSharePct.toFixed(0)}% Atas (L/D ${res.upperLD.toFixed(1)})</span></p>
     <p><strong>c) Dilema Cengkaman Mekanikal vs Aero (${p.trackSurface === 'bumpy' ? 'Litar Beralun' : 'Litar Licin'}) &amp; Prestasi Litar:</strong><br/>
       Selekoh Perlahan (80 km/j, η<sub>mek</sub>=${(res.mechComplianceEff * 100).toFixed(0)}%) = <span class="mono">${res.corneringG80.toFixed(2)} G</span> &nbsp;|&nbsp;
-      Selekoh Laju (200 km/j, μ<sub>eff</sub>=${res.muEff200.toFixed(3)}) = <span class="mono">${res.corneringG200.toFixed(2)} G</span> &nbsp;|&nbsp;
+      Selekoh Laju (200 km/j, Olengan ${res.rollDeg200.toFixed(2)}°, Kedap Roll ${(res.rollSealEff200 * 100).toFixed(0)}%, μ<sub>eff</sub>=${res.muEff200.toFixed(3)}) = <span class="mono">${res.corneringG200.toFixed(2)} G</span> &nbsp;|&nbsp;
       V<sub>max</sub> = <span class="mono">${res.vMaxKmh.toFixed(1)} km/j</span> &nbsp;|&nbsp;
-      Brek 200→80 = <span class="mono">${res.brakingDist200to80_m.toFixed(1)} m</span></p>
+      Brek 200→80 = <span class="mono">${res.brakingDist200to80_m.toFixed(1)} m</span> &nbsp;|&nbsp; Semakan h<sub>f</sub> Zon Brek (1.4G@200) = <span class="mono">${res.hf_brake_check_mm.toFixed(1)} mm</span></p>
   </div>
 
   <h3>Penanda Aras Industri GT3 (Sanity Check Gauges)</h3>
   <div class="gauge-grid">
     <div class="gauge-item">
-      <div class="gauge-head"><span>Aero Balance (% Hadapan)</span><strong>${res.aeroBalanceFrontPct.toFixed(1)}% F</strong></div>
+      <div class="gauge-head"><span>Aero Balance (% Hadapan)</span><strong>${res.aeroBalanceLabel}</strong></div>
       <div class="gauge-bar" style="background: linear-gradient(90deg, #f59e0b 0%, #f59e0b 38%, #10b981 42%, #10b981 50%, #ef4444 55%, #ef4444 100%);">
         <div class="gauge-pin" style="left:${pinBal.toFixed(1)}%;"></div>
       </div>
@@ -599,7 +610,7 @@ export function exportLearningReportHTML(res) {
       <td>${w.r.totalDrag.toFixed(0)} N (${fmtDeltaPct(w.r.totalDrag, res.totalDrag)})</td>
       <td>${w.r.vMaxKmh.toFixed(0)} km/j (${fmtDeltaPct(w.r.vMaxKmh, res.vMaxKmh)})</td>
       <td>${w.r.corneringG.toFixed(2)} G (${fmtDeltaPct(w.r.corneringG, res.corneringG)})</td>
-      <td><strong>${w.r.aeroBalanceFrontPct.toFixed(1)}% F</strong></td>
+      <td><strong>${w.r.aeroBalanceLabel}</strong></td>
     </tr>`).join('')}
   </table>
 
@@ -631,8 +642,8 @@ export function exportLearningReportHTML(res) {
     </tr>
     <tr>
       <td>Jisim Kereta &amp; Agihan Berat (CoG)</td>
-      <td><strong>1,350 kg</strong> (53% F : 47% R)</td>
-      <td>Rujukan kestabilan <em>CoG</em> (47% WB) vs <em>CoP</em></td>
+      <td><strong>1,350 kg</strong> (53% Berat Hadapan = 47.0% WB)</td>
+      <td>Rujukan kestabilan <em>CoG</em> (47.0% dari gandar hadapan) vs <em>CoP</em></td>
     </tr>
     <tr>
       <td>Wheelbase, Tinggi CoG &amp; Bump Stop</td>
@@ -674,18 +685,18 @@ export function exportLearningReportHTML(res) {
     <tr>
       <td rowspan="2"><strong>Lengan Momen &amp; Had</strong></td>
       <td>Kedudukan Komponen (x / Wheelbase)</td>
-      <td>Spl <strong>-0.22</strong> · Can <strong>-0.18</strong> · Diff <strong>+0.78</strong> · Wing <strong>+1.24</strong></td>
+      <td>Spl <strong>-0.22</strong> · Can <strong>-0.18</strong> · Diff <strong>+0.72</strong> · Wing <strong>+1.24</strong></td>
       <td>Menentukan agihan beban gandar &amp; kedudukan <em>CoP</em></td>
     </tr>
     <tr>
       <td>Ambang Kritikal Aliran</td>
-      <td>Choking <strong>&lt;38 mm</strong> | Diffuser Seal <strong>&lt;96 mm</strong> | Stall <strong>&gt;13.2–15°</strong></td>
+      <td>Lengkung Sigmoid Beransur: Choking <strong>~38 mm</strong> · Seal <strong>~110 mm</strong> · Roll Loss &amp; Tork Seretan <em>F<sub>D</sub>·z</em></td>
       <td>Mencetuskan amaran <em>choking/porpoising</em> &amp; pemisahan aliran</td>
     </tr>
   </table>
 
   <div class="study-box">
-    <p><strong>Ringkasan Model &amp; Limitasi (Kejujuran Kejuruteraan):</strong> Enjin Kuasi-3D Berganding ini menggabungkan <strong>16-Stesen Rear Wing</strong> (<em>Lifting-Line</em> + <em>Cabin Wake</em> + <em>Endplate</em>), saluran <strong>1D Venturi Diffuser</strong>, korelasi <em>Ground Effect</em> &amp; <em>Wheel Wake</em>, serta 6-iterasi gandingan <strong>Aero–Suspensi</strong>. Berbanding ujian terowong angin fizikal atau CFD 3D RANS penuh, perbezaan sekitar <strong>10%–20%</strong> adalah normal kerana kesan pusaran tayar 3D penuh, ruang enjin, dan gelora tak mantap dipermudahkan dalam model analitikal masa nyata.</p>
+    <p><strong>Ringkasan Model &amp; Limitasi (Kejujuran Kejuruteraan):</strong> Enjin Kuasi-3D Berganding v7 ini menggabungkan <strong>16-Stesen Rear Wing</strong>, saluran <strong>1D Venturi Diffuser</strong> dengan susutan pemisahan beransur (<em>smooth sigmoid roll-off</em>), tork angguk seretan (<em>F<sub>drag</sub>·z<sub>drag</sub></em>), penalti olengan casis (<em>body roll seal loss</em>) semasa selekoh laju, semakan proaktif ketinggian zon brek (<em>h<sub>f,brek</sub></em>), serta 7-iterasi gandingan <strong>Aero–Suspensi</strong>. Berbanding ujian terowong angin fizikal atau CFD 3D RANS penuh, perbezaan sekitar <strong>10%–20%</strong> adalah normal kerana kesan pusaran tayar 3D penuh, ruang enjin, dan gelora tak mantap dipermudahkan dalam model analitikal masa nyata.</p>
   </div>
 
   <!-- LAMPIRAN AKHIR (ACCORDION): DO & DON'T / SALAH VS. BETUL -->

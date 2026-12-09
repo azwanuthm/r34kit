@@ -1,4 +1,4 @@
-// Spesifikasi asas Nissan Skyline GT-R (R34) GT3 & 4 Pratetap Industri
+// Spesifikasi asas Nissan Skyline GT-R (R34) GT3 & 4 Pratetap Industri (v7)
 
 export const CAR_SPECS = {
   name: 'Nissan Skyline GT-R (R34) — Gaya GT3',
@@ -7,25 +7,27 @@ export const CAR_SPECS = {
   width_mm: 1840,
   height_mm: 1360,
   wheelbase_mm: 2780,
+  trackWidth_m: 1.62,          // Lebar trek roda untuk kiraan olengan (body roll)
   frontOverhang_mm: 920,
   rearOverhang_mm: 900,
   frontalArea_m2: 2.12,
   mass_kg: 1350,
-  cogFrontRatio: 0.53,     // 53% berat hadapan, 47% belakang (enjin RB26 hadapan)
-  cogHeight_m: 0.44,       // Ketinggian CoG kereta GT3
-  enginePower_W: 405000,   // 550 PS (~405 kW)
+  cogFrontRatio: 0.53,         // 53% agihan berat gandar hadapan (= kedudukan CoG 47% WB dari hadapan)
+  cogHeight_m: 0.44,           // Ketinggian CoG kereta GT3
+  rollCenterHeight_m: 0.08,    // Ketinggian pusat olengan (roll center)
+  enginePower_W: 405000,       // 550 PS (~405 kW)
   drivetrainEff: 0.88,
   rollingResistance: 0.015,
-  tireMu0: 1.46,           // Pekali geseran asas tayar slick GT3 (beban sifar)
-  tireLoadSens: 0.000014,  // Kepekaan beban tayar (pengurangan mu per Newton Fz)
-  defaultSpringFrontCorner: 98, // N/mm per sudut (~196 kN/m gandar, ~2.63 Hz)
-  defaultSpringRearCorner: 92,  // N/mm per sudut (~184 kN/m gandar, ~2.71 Hz)
+  tireMu0: 1.46,               // Pekali geseran asas tayar slick GT3 (beban sifar)
+  tireLoadSens: 0.000014,      // Kepekaan beban tayar (pengurangan mu per Newton Fz)
+  defaultSpringFrontCorner: 98,
+  defaultSpringRearCorner: 92,
   // Pecahan seretan badan asas (Jumlah baseCd = 0.270)
-  baseCdForm: 0.175,       // Seretan bentuk (pressure / wake drag)
-  baseCdFriction: 0.055,   // Seretan geseran kulit (skin friction)
-  baseCdCooling: 0.040,    // Seretan penyejukan (intercooler & radiator R34)
+  baseCdForm: 0.175,
+  baseCdFriction: 0.055,
+  baseCdCooling: 0.040,
   baseCd: 0.270,
-  baseCdf: -0.05           // Lift ringan badan asas (negatif = lift)
+  baseCdf: -0.05               // Lift ringan badan asas (negatif = lift)
 };
 
 export const WING_PROFILES = {
@@ -69,9 +71,9 @@ export const PRESETS = {
     id: 'gt3_sepang',
     label: 'GT3 Seimbang (Sepang)',
     badge: 'GT3 FIA',
-    desc: 'Konfigurasi seimbang untuk litar campuran selekoh laju dan laluan lurus panjang. Aero balance ~45% hadapan dengan nisbah L/D tinggi.',
+    desc: 'Konfigurasi seimbang untuk litar campuran selekoh laju dan laluan lurus panjang. Aero balance ~47% hadapan dengan margin brek selamat.',
     params: {
-      splitterLength: 110,
+      splitterLength: 115,
       frontRideHeight: 68,
       canards: 1,
       diffuserAngle: 11.5,
@@ -101,7 +103,7 @@ export const PRESETS = {
     badge: 'Top Speed',
     desc: 'Mengutamakan kelajuan maksimum di laluan lurus panjang dengan sayap sudut rendah, splitter sederhana, dan diffuser cekap tanpa seretan berlebihan.',
     params: {
-      splitterLength: 65,
+      splitterLength: 82,
       frontRideHeight: 72,
       canards: 0,
       diffuserAngle: 9.5,
@@ -120,8 +122,8 @@ export const PRESETS = {
       speedKmh: 260,
       yawDeg: 0.0,
       brakingG: 0.0,
-      springFrontCorner: 90,
-      springRearCorner: 86,
+      springFrontCorner: 92,
+      springRearCorner: 88,
       trackSurface: 'smooth'
     }
   },
@@ -129,13 +131,13 @@ export const PRESETS = {
     id: 'time_attack',
     label: 'Time Attack (Max Downforce)',
     badge: 'Max Grip',
-    desc: 'Konfigurasi agresif untuk cengkaman selekoh maksimum: splitter panjang, canards berganda, diffuser 13° dan sayap E423 berprofil kamber tinggi.',
+    desc: 'Konfigurasi agresif untuk cengkaman selekoh maksimum: splitter 160 mm, canards berganda, diffuser 12.5°, sayap E423 dan spring keras 132 N/mm.',
     params: {
       splitterLength: 160,
-      frontRideHeight: 62,
+      frontRideHeight: 64,
       canards: 2,
-      diffuserAngle: 13.0,
-      diffuserLength: 680,
+      diffuserAngle: 12.5,
+      diffuserLength: 660,
       diffuserStrakes: 6,
       rearRideHeight: 88,
       wingEnabled: true,
@@ -150,8 +152,8 @@ export const PRESETS = {
       speedKmh: 200,
       yawDeg: 0.0,
       brakingG: 0.0,
-      springFrontCorner: 125,
-      springRearCorner: 118,
+      springFrontCorner: 132,
+      springRearCorner: 122,
       trackSurface: 'smooth'
     }
   },
@@ -159,7 +161,7 @@ export const PRESETS = {
     id: 'street_baseline',
     label: 'Jalanan (Baseline Tanpa Kit)',
     badge: 'Rujukan',
-    desc: 'Nissan Skyline GT-R R34 standard tanpa racing kit. Berguna untuk pelajar membandingkan lift semula jadi badan kereta dengan downforce kit lumba.',
+    desc: 'Nissan Skyline GT-R R34 standard tanpa racing kit. Menjana daya angkat bersih (lift) ringan — gunakan sebagai rujukan "Sebelum vs Selepas".',
     params: {
       splitterLength: 0,
       frontRideHeight: 110,
@@ -191,7 +193,7 @@ export const TRACK_SCENARIOS = {
   straight: {
     id: 'straight',
     label: 'Lurus Laju',
-    desc: 'Kelajuan tinggi 260 km/j — menguji penalti drag, mampatan suspensi, dan risiko porpoising pada kelajuan puncak.',
+    desc: 'Kelajuan tinggi 260 km/j — menguji penalti drag, tork angguk seretan (nose-up), dan mampatan suspensi.',
     speedKmh: 260,
     brakingG: 0.0,
     drsActive: false,
@@ -200,7 +202,7 @@ export const TRACK_SCENARIOS = {
   corner: {
     id: 'corner',
     label: 'Selekoh Laju',
-    desc: 'Selekoh 200 km/j — memerlukan keseimbangan CoP vs CoG yang stabil untuk memaksimumkan cengkaman tayar.',
+    desc: 'Selekoh 200 km/j — menguji keseimbangan CoP vs CoG dan kehilangan kedap lantai akibat olengan casis (body roll).',
     speedKmh: 200,
     brakingG: 0.0,
     drsActive: false,
@@ -209,7 +211,7 @@ export const TRACK_SCENARIOS = {
   braking: {
     id: 'braking',
     label: 'Brek Keras (1.4G)',
-    desc: 'Zon brek pertengahan 160 km/j (240 → 80 km/j) — hidung menjunam, diffuser terangkat (hilang ground seal), CoP melonjak ke hadapan!',
+    desc: 'Zon brek pertengahan 160 km/j — hidung menjunam (risiko choking), ekor terangkat (hilang ground seal), Airbrake membantu kestabilan.',
     speedKmh: 160,
     brakingG: 1.4,
     drsActive: false,
