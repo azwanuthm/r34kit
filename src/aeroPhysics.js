@@ -1,4 +1,4 @@
-// Enjin Fizik Kuasi-3D Berganding v4 (16-Stesen Sayap, Kepekaan Beban Tayar, Wheel Wake, Porpoising & Cooling Drag)
+// Enjin Fizik Kuasi-3D Berganding v6 (Wheel Rate & Ride Frequency Hz, Diffuser Ground Seal, Slow vs Fast Corner, ΔCoP & Underbody vs Upper)
 import { CAR_SPECS, WING_PROFILES } from './presets.js';
 
 const RHO = 1.225; // kg/m^3 (aras laut, 15°C)
@@ -38,11 +38,39 @@ export function enforceConstraints(raw) {
   p.yawDeg = clamp(p.yawDeg, -12, 12);
   p.brakingG = clamp(p.brakingG, 0, 1.8);
 
+  // Kawalan Suspensi (Wheel Rate per sudut dalam N/mm: 45 - 160 N/mm)
+  p.springFrontCorner = clamp(
+    p.springFrontCorner ?? CAR_SPECS.defaultSpringFrontCorner,
+    45,
+    160
+  );
+  p.springRearCorner = clamp(
+    p.springRearCorner ?? CAR_SPECS.defaultSpringRearCorner,
+    45,
+    160
+  );
+  p.trackSurface = p.trackSurface === 'smooth' ? 'smooth' : 'bumpy';
+
   return p;
 }
 
 function clamp(v, min, max) {
   return Math.max(min, Math.min(max, Number(v) || 0));
+}
+
+/**
+ * Mengira kekakuan gandar (N/m) dan Frekuensi Tunggangan Semula Jadi (Ride Frequency, Hz)
+ */
+export function computeRideFrequencies(p) {
+  const kFrontAxle_Nm = p.springFrontCorner * 2000; // 2 sudut per gandar (N/mm -> N/m)
+  const kRearAxle_Nm = p.springRearCorner * 2000;
+  const mFront = CAR_SPECS.mass_kg * CAR_SPECS.cogFrontRatio;
+  const mRear = CAR_SPECS.mass_kg * (1 - CAR_SPECS.cogFrontRatio);
+
+  const fnFrontHz = (1 / (2 * Math.PI)) * Math.sqrt(kFrontAxle_Nm / mFront);
+  const fnRearHz = (1 / (2 * Math.PI)) * Math.sqrt(kRearAxle_Nm / mRear);
+
+  return { kFrontAxle_Nm, kRearAxle_Nm, fnFrontHz, fnRearHz };
 }
 
 function evaluateAeroAtState(p, V, hf_mm, hr_mm) {
@@ -78,7 +106,6 @@ function evaluateAeroAtState(p, V, hf_mm, hr_mm) {
   let splitterChoked = false;
   let splitterCpPeak = -0.15;
 
-  // Canards menepis pusaran tayar hadapan (outwash) daripada masuk ke lantai bawah
   const frontWheelWakeEff = 0.90 + p.canards * 0.045;
 
   if (L_spl > 0.005) {
@@ -165,25 +192,20 @@ function evaluateAeroAtState(p, V, hf_mm, hr_mm) {
     const reFactor = Math.pow(5e5 / Math.max(1e5, wingRe), 0.12);
     const cd_ep = p.endplateSize === 'L' ? 0.014 : p.endplateSize === 'M' ? 0.009 : 0.005;
 
-    // Integrasi 16 Stesen Sepanjang Rentang Sayap (-Span/2 hingga +Span/2)
     const N = 16;
     const dy = span / N;
-    // Kedalaman Cabin Wake di tengah bumbung berkurang apabila pylon lebih tinggi
     const wakeDepth = clamp(0.24 - (p.wingHeight - 120) / 1000, 0.06, 0.24);
-    // Kecekapan Endplate menahan kebocoran hujung sayap
     const epSeal = p.endplateSize === 'L' ? 0.86 : p.endplateSize === 'M' ? 0.76 : 0.64;
 
     let clWeightedSum = 0;
     let cdWeightedSum = 0;
 
     for (let i = 0; i < N; i++) {
-      const yNorm = -1 + (2 * (i + 0.5)) / N; // -1 (kiri) .. 0 (tengah) .. +1 (kanan)
+      const yNorm = -1 + (2 * (i + 0.5)) / N;
       const rAbs = Math.abs(yNorm);
       const yMm = yNorm * (p.wingSpan / 2);
 
-      // Profil Cabin Wake (Gaussian di zon tengah |yNorm| < 0.42)
       const qRatio = 1.0 - wakeDepth * Math.exp(-Math.pow(rAbs / 0.42, 2));
-      // Kehilangan hujung sayap (Tip Loss) dilemahkan oleh Endplate
       const tipFactor = 1.0 - (1.0 - epSeal) * Math.pow(rAbs, 4);
 
       const cl_i = Math.max(-0.1, cl_base * tipFactor * yawLossFactor);
@@ -192,7 +214,7 @@ function evaluateAeroAtState(p, V, hf_mm, hr_mm) {
 
       const dF = q * qRatio * (chord * dy) * cl_i;
       const dD = q * qRatio * (chord * dy) * cd_i;
-      const dF_dy = dF / dy; // Beban per meter rentang (N/m)
+      const dF_dy = dF / dy;
 
       F_df_wing += dF;
       F_drag_wing += dD;
@@ -229,7 +251,7 @@ function evaluateAeroAtState(p, V, hf_mm, hr_mm) {
   }
 
   // ------------------------------------------------------------------
-  // 5. REAR DIFFUSER (1D VENTURI + WHEEL WAKE SEAL OLEH STRAKES)
+  // 5. REAR DIFFUSER (1D VENTURI + WHEEL WAKE SEAL + GROUND SEAL LOSS)
   // ------------------------------------------------------------------
   const L_diff = p.diffuserLength / 1000;
   const W_diff = 1.48;
@@ -241,6 +263,7 @@ function evaluateAeroAtState(p, V, hf_mm, hr_mm) {
   let diffuserStalled = false;
   let diffuserCpPeak = -0.1;
   let diffAreaRatio = 1.0;
+  let diffuserGroundSeal = 1.0;
 
   if (thetaDeg > 0.5) {
     const h_in = Math.max(0.032, (hf + hr) * 0.5);
@@ -249,11 +272,15 @@ function evaluateAeroAtState(p, V, hf_mm, hr_mm) {
 
     const cp_ideal = 1 - Math.pow(1 / diffAreaRatio, 2);
 
-    // Strakes menyekat gangguan pusaran tayar belakang (rear tire squirt)
     const strakeEff = p.diffuserStrakes === 0 ? 0.65
       : p.diffuserStrakes === 2 ? 0.78
       : p.diffuserStrakes === 4 ? 0.89
       : 0.95;
+
+    // Kehilangan Ground Seal apabila ekor kereta terangkat melebihi 96 mm (contoh: semasa brek keras)
+    if (hr_mm > 96.0) {
+      diffuserGroundSeal = clamp(1.0 - (hr_mm - 96.0) * 0.011, 0.55, 1.0);
+    }
 
     const thetaStall = 13.2 + p.diffuserStrakes * 0.22 + wingUpwashBoost * 10;
 
@@ -269,7 +296,7 @@ function evaluateAeroAtState(p, V, hf_mm, hr_mm) {
     const floorChoke = hf_mm < 35 ? 0.72 : 1.0;
     const rakeUnderbody = 1 + clamp(rakeDeg, -0.5, 2.2) * 0.14;
 
-    const cp_eff = cp_ideal * strakeEff * flowAttachedEff * (1 + wingUpwashBoost) * floorChoke * rakeUnderbody * yawLossFactor;
+    const cp_eff = cp_ideal * strakeEff * diffuserGroundSeal * flowAttachedEff * (1 + wingUpwashBoost) * floorChoke * rakeUnderbody * yawLossFactor;
     const A_diff_eff = L_diff * W_diff * 1.55;
 
     F_df_diffuser = q * A_diff_eff * cp_eff * 0.72;
@@ -279,7 +306,7 @@ function evaluateAeroAtState(p, V, hf_mm, hr_mm) {
   }
 
   // ------------------------------------------------------------------
-  // AGIHAN DAYA HADAPAN VS BELAKANG & CENTER OF PRESSURE (CoP)
+  // AGIHAN DAYA HADAPAN VS BELAKANG, CoP & PECAHAN "MURAH VS MAHAL"
   // ------------------------------------------------------------------
   const x_body = 0.50;
   const x_spl = -0.22;
@@ -318,6 +345,18 @@ function evaluateAeroAtState(p, V, hf_mm, hr_mm) {
   const copFromFrontPct = 100 - aeroBalanceFrontPct;
   const cogFromFrontPct = (1 - CAR_SPECS.cogFrontRatio) * 100;
 
+  // Pecahan Downforce "Murah" (Lantai: Splitter + Diffuser) vs "Mahal" (Atas: Wing + Canards)
+  const dfUnderbody = F_df_splitter + F_df_diffuser;
+  const dragUnderbody = F_drag_splitter + F_drag_diffuser;
+  const dfUpper = F_df_wing + F_df_canards;
+  const dragUpper = F_drag_wing + F_drag_canards;
+  const kitTotalDF = Math.max(1e-6, dfUnderbody + dfUpper);
+
+  const underbodySharePct = (dfUnderbody + dfUpper) > 20 ? (dfUnderbody / kitTotalDF) * 100 : 0;
+  const upperSharePct = (dfUnderbody + dfUpper) > 20 ? (dfUpper / kitTotalDF) * 100 : 0;
+  const underbodyLD = dfUnderbody / (dragUnderbody + 1e-9);
+  const upperLD = dfUpper / (dragUpper + 1e-9);
+
   return {
     q,
     totalDownforce,
@@ -332,6 +371,12 @@ function evaluateAeroAtState(p, V, hf_mm, hr_mm) {
     cogFromFrontPct,
     rakeDeg,
     wingStations,
+    dfUnderbody,
+    dfUpper,
+    underbodySharePct,
+    upperSharePct,
+    underbodyLD,
+    upperLD,
     components: {
       body: {
         df: F_df_body,
@@ -343,161 +388,186 @@ function evaluateAeroAtState(p, V, hf_mm, hr_mm) {
       },
       splitter: { df: F_df_splitter, drag: F_drag_splitter, x: x_spl, choked: splitterChoked, cpPeak: splitterCpPeak, wheelWakeEff: frontWheelWakeEff },
       canards: { df: F_df_canards, drag: F_drag_canards, x: x_can },
-      diffuser: { df: F_df_diffuser, drag: F_drag_diffuser, x: x_diff, stalled: diffuserStalled, cpPeak: diffuserCpPeak, areaRatio: diffAreaRatio },
+      diffuser: { df: F_df_diffuser, drag: F_drag_diffuser, x: x_diff, stalled: diffuserStalled, cpPeak: diffuserCpPeak, areaRatio: diffAreaRatio, groundSeal: diffuserGroundSeal },
       wing: { df: F_df_wing, drag: F_drag_wing, x: x_wing, stalled: wingStalled, cl: wingCl, cd: wingCd, effAoA: wingEffAoA, re: wingRe, arEff: wingAReff, upwashBoost: wingUpwashBoost }
     }
   };
 }
 
 /**
- * Penyelesai Berganding Aero-Suspensi + Kepekaan Beban Tayar + Pengesan Porpoising
+ * Penyelesai Berganding Aero-Suspensi untuk sebarang kelajuan dan nyahpecutan brek
  */
-export function solveCarAero(rawParams) {
-  const p = enforceConstraints(rawParams);
-  const V = p.speedKmh / 3.6;
-
-  const brakeTransferN = (CAR_SPECS.mass_kg * (p.brakingG * G) * CAR_SPECS.cogHeight_m) / (CAR_SPECS.wheelbase_mm / 1000);
+function solveSteadyAeroState(p, speedKmh, brakingG = 0) {
+  const V = speedKmh / 3.6;
+  const { kFrontAxle_Nm, kRearAxle_Nm, fnFrontHz, fnRearHz } = computeRideFrequencies(p);
+  const brakeTransferN = (CAR_SPECS.mass_kg * (brakingG * G) * CAR_SPECS.cogHeight_m) / (CAR_SPECS.wheelbase_mm / 1000);
 
   let hf_dyn = p.frontRideHeight;
   let hr_dyn = p.rearRideHeight;
   let aero = null;
   let hfMinReached = hf_dyn;
-  let hfOscillation = 0;
 
   for (let i = 0; i < 6; i++) {
     aero = evaluateAeroAtState(p, V, hf_dyn, hr_dyn);
-    const squatFront_mm = ((aero.F_df_front + brakeTransferN) / CAR_SPECS.springFront_Nm) * 1000;
-    const squatRear_mm = ((aero.F_df_rear - brakeTransferN) / CAR_SPECS.springRear_Nm) * 1000;
+    const squatFront_mm = ((aero.F_df_front + brakeTransferN) / kFrontAxle_Nm) * 1000;
+    const squatRear_mm = ((aero.F_df_rear - brakeTransferN) / kRearAxle_Nm) * 1000;
 
-    const next_hf = clamp(p.frontRideHeight - squatFront_mm, 22, p.frontRideHeight + 25);
-    const next_hr = clamp(p.rearRideHeight - squatRear_mm, 25, p.rearRideHeight + 35);
+    const next_hf = clamp(p.frontRideHeight - squatFront_mm, 22, p.frontRideHeight + 28);
+    const next_hr = clamp(p.rearRideHeight - squatRear_mm, 25, p.rearRideHeight + 38);
 
-    if (i >= 2) {
-      hfOscillation = Math.max(hfOscillation, Math.abs(next_hf - hf_dyn));
-    }
     hfMinReached = Math.min(hfMinReached, next_hf);
     hf_dyn = 0.5 * hf_dyn + 0.5 * next_hf;
     hr_dyn = 0.5 * hr_dyn + 0.5 * next_hr;
   }
   aero = evaluateAeroAtState(p, V, hf_dyn, hr_dyn);
 
-  // Risiko Porpoising / Bottoming Out (apabila splitter menghampiri/melepasi choking pada kelajuan tinggi)
-  const porpoisingRisk = p.splitterLength > 30 && (hf_dyn < 36 || (hfMinReached < 38 && p.speedKmh >= 220));
+  return {
+    ...aero,
+    speedMs: V,
+    hf_dyn_mm: hf_dyn,
+    hr_dyn_mm: hr_dyn,
+    hfMinReached,
+    squatFront_mm: p.frontRideHeight - hf_dyn,
+    squatRear_mm: p.rearRideHeight - hr_dyn,
+    kFrontAxle_Nm,
+    kRearAxle_Nm,
+    fnFrontHz,
+    fnRearHz
+  };
+}
 
-  // ------------------------------------------------------------------
-  // PRESTASI LITAR: V_max (Bisection) & Daya-G Selekoh dengan TIRE LOAD SENSITIVITY
-  // ------------------------------------------------------------------
+export function solveCarAero(rawParams) {
+  const p = enforceConstraints(rawParams);
+
+  // 1. Keadaan Operasi Semasa (mengikut slider Speed & BrakingG)
+  const cur = solveSteadyAeroState(p, p.speedKmh, p.brakingG);
+  const porpoisingRisk = p.splitterLength > 30 && (cur.hf_dyn_mm < 36 || (cur.hfMinReached < 38 && p.speedKmh >= 220));
+
+  // 2. Keadaan Rujukan Selekoh Perlahan (80 km/j, tanpa brek) — Cengkaman Mekanikal Dominan
+  const st80 = solveSteadyAeroState(p, 80, 0);
+  const fnAvgHz = 0.5 * (cur.fnFrontHz + cur.fnRearHz);
+  // Penalti cengkaman mekanikal apabila spring terlalu keras (> 2.0 Hz), lebih ketara di litar beralun
+  const bumpCoeff = p.trackSurface === 'bumpy' ? 0.095 : 0.028;
+  const mechComplianceEff = clamp(1.0 - bumpCoeff * Math.pow(Math.max(0, fnAvgHz - 2.0), 1.35), 0.80, 1.0);
+
+  const weightN = CAR_SPECS.mass_kg * G;
+  const fzTotal80 = Math.max(2000, weightN + st80.totalDownforce);
+  const muEff80 = clamp(CAR_SPECS.tireMu0 - CAR_SPECS.tireLoadSens * (fzTotal80 / 4), 1.05, 1.50);
+  const corneringG80 = muEff80 * mechComplianceEff * (fzTotal80 / weightN);
+
+  // 3. Keadaan Rujukan Selekoh Laju (200 km/j, tanpa brek) — Platform Aero Dominan
+  const st200 = solveSteadyAeroState(p, 200, 0);
+  const fzTotal200 = Math.max(2000, weightN + st200.totalDownforce);
+  const muEff200 = clamp(CAR_SPECS.tireMu0 - CAR_SPECS.tireLoadSens * (fzTotal200 / 4), 1.05, 1.50);
+  const balanceError200 = Math.abs(st200.aeroBalanceFrontPct - 47.0);
+  const balanceEff200 = st200.totalDownforce > 300 ? Math.max(0.86, 1 - Math.max(0, balanceError200 - 4.5) * 0.007) : 1.0;
+  // Di selekoh laju, penalti beralun jauh lebih kecil daripada di selekoh perlahan
+  const highSpeedMechEff = clamp(1.0 - (bumpCoeff * 0.35) * Math.pow(Math.max(0, fnAvgHz - 2.3), 1.3), 0.90, 1.0);
+  const corneringG200 = muEff200 * balanceEff200 * highSpeedMechEff * (fzTotal200 / weightN);
+
+  // 4. Anjakan CoP (ΔCoP / Pitch Sensitivity) berbanding keadaan rujukan kelajuan rendah (80 km/j)
+  // Nilai negatif = CoP berganjak ke hadapan (cenderung oversteer); Positif = ke belakang
+  const deltaCopPct = cur.totalDownforce > 150 ? (cur.copFromFrontPct - st80.copFromFrontPct) : 0.0;
+  const absDeltaCop = Math.abs(deltaCopPct);
+  const pitchStabilityLabel = absDeltaCop > 3.5 ? 'Sensitif Pitch' : 'Platform Stabil';
+
+  // 5. Kelajuan Maksimum V_max (Bisection dengan mampatan suspensi sebenar)
   const P_wheel = CAR_SPECS.enginePower_W * CAR_SPECS.drivetrainEff;
   let vLo = 20;
   let vHi = 115;
-  for (let iter = 0; iter < 24; iter++) {
+  for (let iter = 0; iter < 22; iter++) {
     const vMid = 0.5 * (vLo + vHi);
-    const st = evaluateAeroAtState(p, vMid, Math.max(30, p.frontRideHeight - 8), Math.max(35, p.rearRideHeight - 8));
-    const F_rr = CAR_SPECS.rollingResistance * Math.max(0, CAR_SPECS.mass_kg * G + st.totalDownforce);
-    const P_req = (st.totalDrag + F_rr) * vMid;
+    const stMid = solveSteadyAeroState(p, vMid * 3.6, 0);
+    const F_rr = CAR_SPECS.rollingResistance * Math.max(0, weightN + stMid.totalDownforce);
+    const P_req = (stMid.totalDrag + F_rr) * vMid;
     if (P_req < P_wheel) vLo = vMid;
     else vHi = vMid;
   }
   const vMaxKmh = ((vLo + vHi) * 0.5) * 3.6;
 
-  // Kepekaan Beban Tayar (Tire Load Sensitivity): mu_eff = mu0 - k * Fz_per_tire
-  const st200 = evaluateAeroAtState(p, 200 / 3.6, hf_dyn, hr_dyn);
-  const weightN = CAR_SPECS.mass_kg * G;
-  const fzTotal200 = Math.max(2000, weightN + st200.totalDownforce);
-  const fzPerTire200 = fzTotal200 / 4;
-  const muEff200 = clamp(CAR_SPECS.tireMu0 - CAR_SPECS.tireLoadSens * fzPerTire200, 1.05, 1.50);
-
-  const balanceError = Math.abs(aero.aeroBalanceFrontPct - 47.0);
-  const balanceEff = st200.totalDownforce > 300 ? Math.max(0.86, 1 - Math.max(0, balanceError - 4.5) * 0.007) : 1.0;
-  const corneringG = muEff200 * balanceEff * (fzTotal200 / weightN);
-
-  // Jarak brek 200 -> 80 km/j dengan Tire Load Sensitivity
+  // 6. Jarak Brek 200 -> 80 km/j (pada 140 km/j dengan pemindahan berat brek 1.2G)
   const v1 = 200 / 3.6;
   const v2 = 80 / 3.6;
-  const stMidBrake = evaluateAeroAtState(p, 140 / 3.6, hf_dyn, hr_dyn);
+  const stMidBrake = solveSteadyAeroState(p, 140, 1.2);
   const fzMid = Math.max(2000, weightN + stMidBrake.totalDownforce);
   const muEffBrake = clamp(CAR_SPECS.tireMu0 - CAR_SPECS.tireLoadSens * (fzMid / 4), 1.05, 1.50);
   const aBrakeAvg = (muEffBrake * fzMid + stMidBrake.totalDrag) / CAR_SPECS.mass_kg;
   const brakingDist200to80_m = (v1 * v1 - v2 * v2) / (2 * aBrakeAvg);
 
-  // ------------------------------------------------------------------
-  // PROFIL TEKANAN BAWAH LANTAI Cp(x) (26 stesen)
-  // ------------------------------------------------------------------
+  // 7. Profil Tekanan Bawah Lantai Cp(x) (26 stesen)
   const cpProfile = [];
   for (let i = 0; i <= 25; i++) {
     const u = i / 25;
     let cp = -0.08;
     if (u < 0.22) {
       const bell = Math.exp(-Math.pow((u - 0.07) / 0.055, 2));
-      cp = 0.25 * Math.exp(-u * 25) + aero.components.splitter.cpPeak * bell;
+      cp = 0.25 * Math.exp(-u * 25) + cur.components.splitter.cpPeak * bell;
     } else if (u < 0.72) {
-      const floorSuction = -0.18 - clamp(aero.rakeDeg, 0, 2.5) * 0.09;
+      const floorSuction = -0.18 - clamp(cur.rakeDeg, 0, 2.5) * 0.09;
       cp = p.splitterLength > 0 ? floorSuction : -0.05;
     } else {
       const throatBell = Math.exp(-Math.pow((u - 0.77) / 0.055, 2));
       const recovery = (u - 0.77) / 0.23;
       const baseEnd = -0.12;
-      if (aero.components.diffuser.stalled) {
-        cp = aero.components.diffuser.cpPeak * 0.55 * throatBell + baseEnd * Math.max(0, recovery);
+      if (cur.components.diffuser.stalled) {
+        cp = cur.components.diffuser.cpPeak * 0.55 * throatBell + baseEnd * Math.max(0, recovery);
       } else {
-        cp = aero.components.diffuser.cpPeak * throatBell + baseEnd * Math.max(0, recovery);
+        cp = cur.components.diffuser.cpPeak * throatBell + baseEnd * Math.max(0, recovery);
       }
     }
     cpProfile.push({ u, cp: Number(cp.toFixed(3)) });
   }
 
-  // ------------------------------------------------------------------
-  // DIAGNOSTIK PINTAR
-  // ------------------------------------------------------------------
+  // 8. Diagnostik Pintar
   const warnings = [];
   let status = 'ok';
   let balanceVerdict = 'Seimbang (Neutral)';
 
-  if (aero.totalDownforce < 100) {
+  if (cur.totalDownforce < 100) {
     balanceVerdict = 'Baseline (Lift / Rendah)';
-  } else if (aero.aeroBalanceFrontPct > 53.5) {
+  } else if (cur.aeroBalanceFrontPct > 53.5) {
     balanceVerdict = 'Oversteer (Ekor Liar)';
     status = 'danger';
     warnings.push({
       level: 'danger',
       title: 'Oversteer Aerodinamik (CoP Terlalu ke Hadapan)',
-      msg: `Agihan aero hadapan ${aero.aeroBalanceFrontPct.toFixed(1)}% melebihi berat hadapan (53%). Tambahkan sudut sayap belakang atau aktifkan diffuser untuk menarik CoP ke belakang.`
+      msg: `Agihan aero hadapan ${cur.aeroBalanceFrontPct.toFixed(1)}% melebihi berat hadapan (53%). Tambahkan sudut sayap belakang atau keraskan spring hadapan jika berlaku semasa brek.`
     });
-  } else if (aero.aeroBalanceFrontPct > 50.5) {
+  } else if (cur.aeroBalanceFrontPct > 50.5) {
     balanceVerdict = 'Sedikit Oversteer (Tajam)';
     if (status === 'ok') status = 'warn';
     warnings.push({
       level: 'warn',
       title: 'Imbangan Aero Condong ke Hadapan',
-      msg: `Aero balance ${aero.aeroBalanceFrontPct.toFixed(1)}% hadapan menjadikan kereta sangat responsif tetapi sensitif di selekoh laju.`
+      msg: `Aero balance ${cur.aeroBalanceFrontPct.toFixed(1)}% hadapan menjadikan kereta sangat responsif tetapi sensitif di selekoh laju.`
     });
-  } else if (aero.aeroBalanceFrontPct < 39.0) {
+  } else if (cur.aeroBalanceFrontPct < 39.0) {
     balanceVerdict = 'Understeer Berat (Hidung Membuang)';
     status = 'warn';
     warnings.push({
       level: 'warn',
       title: 'Understeer Aerodinamik (CoP Terlalu ke Belakang)',
-      msg: `Hanya ${aero.aeroBalanceFrontPct.toFixed(1)}% downforce di hadapan. Panjangkan front splitter atau tambah canards untuk mengimbangi sayap belakang.`
+      msg: `Hanya ${cur.aeroBalanceFrontPct.toFixed(1)}% downforce di hadapan. Panjangkan front splitter atau tambah canards untuk mengimbangi sayap belakang.`
     });
   } else {
     balanceVerdict = 'Seimbang (Ideal GT3)';
   }
 
-  if (aero.components.diffuser.stalled) {
+  if (cur.components.diffuser.stalled) {
     status = 'danger';
     warnings.push({
       level: 'danger',
       title: 'Rear Diffuser Mengalami Stall (Pemisahan Aliran)',
-      msg: `Sudut diffuser ${p.diffuserAngle.toFixed(1)}° terlalu curam — aliran udara terpisah dari dinding atas. Turunkan sudut ke 10°–13.5° atau tambah strakes untuk memulihkan sedutan Venturi.`
+      msg: `Sudut diffuser ${p.diffuserAngle.toFixed(1)}° terlalu curam — aliran udara terpisah dari dinding atas. Turunkan sudut ke 10°–13.5° atau tambah strakes.`
     });
   }
 
-  if (aero.components.wing.stalled) {
+  if (cur.components.wing.stalled) {
     status = 'danger';
     warnings.push({
       level: 'danger',
       title: 'Rear Wing Mengalami Stall',
-      msg: `Sudut serangan sayap ${aero.components.wing.effAoA.toFixed(1)}° melepasi had kritikal profil ${WING_PROFILES[p.wingProfile].name}. Drag melonjak tajam manakala downforce merosot.`
+      msg: `Sudut serangan sayap ${cur.components.wing.effAoA.toFixed(1)}° melepasi had kritikal profil ${WING_PROFILES[p.wingProfile].name}. Drag melonjak tajam manakala downforce merosot.`
     });
   }
 
@@ -506,14 +576,23 @@ export function solveCarAero(rawParams) {
     warnings.push({
       level: 'danger',
       title: 'Risiko Porpoising / Bottoming Out!',
-      msg: `Ketinggian dinamik hadapan jatuh ke ${hf_dyn.toFixed(1)} mm (<38 mm) — sedutan splitter tercekik lalu melantun naik semula. Naikkan front ride height statik untuk kestabilan kelajuan tinggi.`
+      msg: `Ketinggian dinamik hadapan jatuh ke ${cur.hf_dyn_mm.toFixed(1)} mm (<38 mm) — sedutan splitter tercekik lalu melantun naik semula. Keraskan front spring atau naikkan ride height statik.`
     });
-  } else if (aero.components.splitter.choked) {
+  } else if (cur.components.splitter.choked) {
     if (status === 'ok') status = 'warn';
     warnings.push({
       level: 'warn',
       title: 'Front Splitter Tercekik (Ground Effect Choking)',
-      msg: `Ketinggian dinamik hadapan jatuh ke ${hf_dyn.toFixed(1)} mm (<38 mm) akibat mampatan suspensi. Naikkan ride height hadapan supaya aliran bawah lantai tidak tersekat.`
+      msg: `Ketinggian dinamik hadapan jatuh ke ${cur.hf_dyn_mm.toFixed(1)} mm (<38 mm). Keraskan spring hadapan (Tab 3) atau naikkan ride height statik.`
+    });
+  }
+
+  if (absDeltaCop > 3.5 && cur.totalDownforce > 200) {
+    if (status === 'ok') status = 'warn';
+    warnings.push({
+      level: 'warn',
+      title: `Sensitif Pitch (Anjakan CoP ${Math.abs(deltaCopPct).toFixed(1)}%)`,
+      msg: `Perubahan sudut angguk kereta menggerakkan CoP sebanyak ${Math.abs(deltaCopPct).toFixed(1)}% ${deltaCopPct < 0 ? 'ke hadapan' : 'ke belakang'}. Laras kekakuan spring (Tab 3) untuk menstabilkan platform.`
     });
   }
 
@@ -529,24 +608,26 @@ export function solveCarAero(rawParams) {
     warnings.push({
       level: 'info',
       title: 'Active Airbrake Aktif',
-      msg: `Sayap belakang dicondongkan ke ${aero.components.wing.effAoA.toFixed(1)}° untuk menjana seretan brek tambahan dan menstabilkan ekor semasa brek keras.`
+      msg: `Sayap belakang dicondongkan ke ${cur.components.wing.effAoA.toFixed(1)}° untuk menjana seretan brek tambahan dan menstabilkan ekor semasa brek keras.`
     });
   }
 
   return {
     params: p,
-    speedMs: V,
-    hf_dyn_mm: hf_dyn,
-    hr_dyn_mm: hr_dyn,
-    squatFront_mm: p.frontRideHeight - hf_dyn,
-    squatRear_mm: p.rearRideHeight - hr_dyn,
+    ...cur,
+    fnAvgHz,
+    mechComplianceEff,
     porpoisingRisk,
+    muEff80,
     muEff200,
-    ...aero,
-    downforceKgf: aero.totalDownforce / G,
-    dragKgf: aero.totalDrag / G,
+    downforceKgf: cur.totalDownforce / G,
+    dragKgf: cur.totalDrag / G,
     vMaxKmh,
-    corneringG,
+    corneringG80,
+    corneringG200,
+    corneringG: corneringG200,
+    deltaCopPct,
+    pitchStabilityLabel,
     brakingDist200to80_m,
     cpProfile,
     status,
@@ -564,7 +645,7 @@ export function computeTradeoffCurve(rawParams) {
     pts.push({
       aoa: a,
       vMaxKmh: res.vMaxKmh,
-      corneringG: res.corneringG,
+      corneringG: res.corneringG200,
       ld: res.ldRatio
     });
   }
@@ -575,7 +656,7 @@ export function computeSpeedSweep(rawParams) {
   const base = enforceConstraints(rawParams);
   const rows = [];
   for (let spd = 60; spd <= 300; spd += 20) {
-    const r = solveCarAero({ ...base, speedKmh: spd });
+    const r = solveCarAero({ ...base, speedKmh: spd, brakingG: 0 });
     rows.push({
       speedKmh: spd,
       downforceN: r.totalDownforce,

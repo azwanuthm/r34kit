@@ -70,9 +70,14 @@ export function exportParamsTXT(res) {
     `Nisbah L/D            : ${res.ldRatio.toFixed(2)}`,
     `Aero Balance (Hadapan): ${res.aeroBalanceFrontPct.toFixed(1)}% (${res.balanceVerdict})`,
     `CoP vs CoG (% WB)     : ${res.copFromFrontPct.toFixed(1)}% vs ${res.cogFromFrontPct.toFixed(1)}%`,
+    `Spring Hadapan (k_f)  : ${p.springFrontCorner} N/mm/sudut (${res.fnFrontHz.toFixed(2)} Hz)`,
+    `Spring Belakang (k_r) : ${p.springRearCorner} N/mm/sudut (${res.fnRearHz.toFixed(2)} Hz)`,
+    `Permukaan Litar       : ${p.trackSurface === 'bumpy' ? 'Beralun (Bumpy)' : 'Licin (Smooth)'}`,
+    `Sumber DF Lantai/Atas : ${res.underbodySharePct.toFixed(0)}% Lantai (L/D ${res.underbodyLD.toFixed(1)}) vs ${res.upperSharePct.toFixed(0)}% Atas (L/D ${res.upperLD.toFixed(1)})`,
+    `Anjakan CoP (ΔCoP)    : ${res.deltaCopPct >= 0 ? '+' : ''}${res.deltaCopPct.toFixed(1)}% (${res.pitchStabilityLabel})`,
     `Kepekaan Tayar mu_eff : ${res.muEff200.toFixed(3)}`,
     `Anggaran V_max        : ${res.vMaxKmh.toFixed(1)} km/j`,
-    `Daya-G Selekoh (200)  : ${res.corneringG.toFixed(2)} G`
+    `Selekoh 80 / 200 km/j : ${res.corneringG80.toFixed(2)} G / ${res.corneringG200.toFixed(2)} G`
   ];
   downloadBlob(new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' }), 'GTR_R34_GT3_Parameters.txt');
 }
@@ -312,9 +317,9 @@ export function exportLearningReportHTML(res) {
   // SIMULASI AUTOMATIK "WHAT-IF TRADE-OFF"
   // =========================================================================
   const whatIfCases = [
+    { label: 'Keraskan Spring +30% (k_f & k_r)', r: solveCarAero({ ...p, springFrontCorner: Math.min(160, Math.round(p.springFrontCorner * 1.3)), springRearCorner: Math.min(160, Math.round(p.springRearCorner * 1.3)) }) },
     { label: 'Tambah +5° Sudut Rear Wing', r: solveCarAero({ ...p, wingEnabled: true, wingAoA: Math.min(24, p.wingAoA + 5), drsActive: false, airbrakeActive: false }) },
     { label: 'Tambah +5° Sudut Rear Diffuser', r: solveCarAero({ ...p, diffuserAngle: Math.min(24, p.diffuserAngle + 5) }) },
-    { label: 'Rendahkan Front Ride Height (-15 mm)', r: solveCarAero({ ...p, frontRideHeight: Math.max(50, p.frontRideHeight - 15) }) },
     { label: 'Aktifkan DRS (-12° Flap Sayap)', r: solveCarAero({ ...p, wingEnabled: true, drsActive: true, airbrakeActive: false }) }
   ];
 
@@ -539,15 +544,16 @@ export function exportLearningReportHTML(res) {
       V = ${p.speedKmh} / 3.6 = <span class="mono">${res.speedMs.toFixed(2)} m/s</span> &nbsp;|&nbsp;
       q = ½·ρ·V² = <span class="mono">${res.q.toFixed(1)} Pa</span> &nbsp;|&nbsp;
       Re<sub>wing</sub> = <span class="mono">${Math.round(res.components.wing.re).toLocaleString('en-US')}</span></p>
-    <p><strong>b) Imbangan Momen &amp; Gandingan Aero–Suspensi (k<sub>f</sub> = 195 kN/m, k<sub>r</sub> = 185 kN/m):</strong><br/>
+    <p><strong>b) Imbangan Momen &amp; Gandingan Aero–Suspensi (k<sub>f</sub> = ${p.springFrontCorner} N/mm [${res.fnFrontHz.toFixed(2)} Hz], k<sub>r</sub> = ${p.springRearCorner} N/mm [${res.fnRearHz.toFixed(2)} Hz]):</strong><br/>
       F<sub>DF,depan</sub> = <span class="mono">${res.F_df_front.toFixed(0)} N</span> (Mampatan ${res.squatFront_mm.toFixed(1)} mm → h<sub>f</sub> = ${res.hf_dyn_mm.toFixed(1)} mm) &nbsp;|&nbsp;
       F<sub>DF,belakang</sub> = <span class="mono">${res.F_df_rear.toFixed(0)} N</span> (Mampatan ${res.squatRear_mm.toFixed(1)} mm → h<sub>r</sub> = ${res.hr_dyn_mm.toFixed(1)} mm)<br/>
-      Aero Balance = F<sub>DF,depan</sub> / F<sub>DF,total</sub> = <span class="mono">${res.aeroBalanceFrontPct.toFixed(1)}% Hadapan</span> &nbsp;|&nbsp;
-      CoP = <span class="mono">${res.copFromFrontPct.toFixed(1)}% WB</span> vs CoG = <span class="mono">47.0% WB</span></p>
-    <p><strong>c) Prestasi Litar &amp; Kepekaan Beban Tayar (Tire Load Sensitivity):</strong><br/>
-      μ<sub>eff</sub>(200 km/j) = μ<sub>0</sub> − k<sub>μ</sub>·F<sub>z,tayar</sub> = <span class="mono">${res.muEff200.toFixed(3)}</span> &nbsp;|&nbsp;
-      Daya-G Selekoh (200 km/j) = <span class="mono">${res.corneringG.toFixed(2)} G</span> &nbsp;|&nbsp;
-      V<sub>max</sub> (550 PS) = <span class="mono">${res.vMaxKmh.toFixed(1)} km/j</span> &nbsp;|&nbsp;
+      Aero Balance = <span class="mono">${res.aeroBalanceFrontPct.toFixed(1)}% Hadapan</span> &nbsp;|&nbsp;
+      Anjakan ΔCoP = <span class="mono">${res.deltaCopPct >= 0 ? '+' : ''}${res.deltaCopPct.toFixed(1)}% (${res.pitchStabilityLabel})</span> &nbsp;|&nbsp;
+      Sumber DF = <span class="mono">${res.underbodySharePct.toFixed(0)}% Lantai (L/D ${res.underbodyLD.toFixed(1)}) vs ${res.upperSharePct.toFixed(0)}% Atas (L/D ${res.upperLD.toFixed(1)})</span></p>
+    <p><strong>c) Dilema Cengkaman Mekanikal vs Aero (${p.trackSurface === 'bumpy' ? 'Litar Beralun' : 'Litar Licin'}) &amp; Prestasi Litar:</strong><br/>
+      Selekoh Perlahan (80 km/j, η<sub>mek</sub>=${(res.mechComplianceEff * 100).toFixed(0)}%) = <span class="mono">${res.corneringG80.toFixed(2)} G</span> &nbsp;|&nbsp;
+      Selekoh Laju (200 km/j, μ<sub>eff</sub>=${res.muEff200.toFixed(3)}) = <span class="mono">${res.corneringG200.toFixed(2)} G</span> &nbsp;|&nbsp;
+      V<sub>max</sub> = <span class="mono">${res.vMaxKmh.toFixed(1)} km/j</span> &nbsp;|&nbsp;
       Brek 200→80 = <span class="mono">${res.brakingDist200to80_m.toFixed(1)} m</span></p>
   </div>
 
@@ -614,14 +620,14 @@ export function exportLearningReportHTML(res) {
     <tr><th style="width:24%">Kategori</th><th style="width:32%">Parameter / Andaian</th><th style="width:20%">Nilai Digunakan</th><th style="width:24%">Peranan dalam Enjin Fizik</th></tr>
     <tr>
       <td rowspan="4"><strong>Suspensi &amp; Casis</strong></td>
-      <td>Kekakuan Spring Gandar Hadapan (k<sub>f</sub>)</td>
-      <td><strong>195,000 N/m</strong> (195 N/mm)</td>
-      <td>Mengira mampatan hadapan &amp; <em>nose dive</em> semasa brek</td>
+      <td>Wheel Rate Hadapan (k<sub>f</sub> per sudut / Gandar)</td>
+      <td><strong>${p.springFrontCorner} N/mm</strong> (${(res.kFrontAxle_Nm / 1000).toFixed(0)} kN/m · <strong>${res.fnFrontHz.toFixed(2)} Hz</strong>)</td>
+      <td>Mengira mampatan hadapan, <em>nose dive</em> &amp; pematuhan beralun</td>
     </tr>
     <tr>
-      <td>Kekakuan Spring Gandar Belakang (k<sub>r</sub>)</td>
-      <td><strong>185,000 N/m</strong> (185 N/mm)</td>
-      <td>Mengira mampatan belakang &amp; sudut <em>rake</em> dinamik</td>
+      <td>Wheel Rate Belakang (k<sub>r</sub> per sudut / Gandar)</td>
+      <td><strong>${p.springRearCorner} N/mm</strong> (${(res.kRearAxle_Nm / 1000).toFixed(0)} kN/m · <strong>${res.fnRearHz.toFixed(2)} Hz</strong>)</td>
+      <td>Mengira mampatan belakang, sudut <em>rake</em> &amp; <em>ground seal</em></td>
     </tr>
     <tr>
       <td>Jisim Kereta &amp; Agihan Berat (CoG)</td>
@@ -673,7 +679,7 @@ export function exportLearningReportHTML(res) {
     </tr>
     <tr>
       <td>Ambang Kritikal Aliran</td>
-      <td>Choking <strong>&lt;38 mm</strong> | Diffuser Stall <strong>&gt;13.2–15°</strong></td>
+      <td>Choking <strong>&lt;38 mm</strong> | Diffuser Seal <strong>&lt;96 mm</strong> | Stall <strong>&gt;13.2–15°</strong></td>
       <td>Mencetuskan amaran <em>choking/porpoising</em> &amp; pemisahan aliran</td>
     </tr>
   </table>

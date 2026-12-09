@@ -18,8 +18,8 @@ export const CAR_SPECS = {
   rollingResistance: 0.015,
   tireMu0: 1.46,           // Pekali geseran asas tayar slick GT3 (beban sifar)
   tireLoadSens: 0.000014,  // Kepekaan beban tayar (pengurangan mu per Newton Fz)
-  springFront_Nm: 195000,  // Kekakuan gandar hadapan (N/m)
-  springRear_Nm: 185000,   // Kekakuan gandar belakang (N/m)
+  defaultSpringFrontCorner: 98, // N/mm per sudut (~196 kN/m gandar, ~2.63 Hz)
+  defaultSpringRearCorner: 92,  // N/mm per sudut (~184 kN/m gandar, ~2.71 Hz)
   // Pecahan seretan badan asas (Jumlah baseCd = 0.270)
   baseCdForm: 0.175,       // Seretan bentuk (pressure / wake drag)
   baseCdFriction: 0.055,   // Seretan geseran kulit (skin friction)
@@ -89,7 +89,10 @@ export const PRESETS = {
       airbrakeActive: false,
       speedKmh: 200,
       yawDeg: 0.0,
-      brakingG: 0.0
+      brakingG: 0.0,
+      springFrontCorner: 98,
+      springRearCorner: 92,
+      trackSurface: 'bumpy'
     }
   },
   low_drag: {
@@ -116,7 +119,10 @@ export const PRESETS = {
       airbrakeActive: false,
       speedKmh: 260,
       yawDeg: 0.0,
-      brakingG: 0.0
+      brakingG: 0.0,
+      springFrontCorner: 90,
+      springRearCorner: 86,
+      trackSurface: 'smooth'
     }
   },
   time_attack: {
@@ -143,7 +149,10 @@ export const PRESETS = {
       airbrakeActive: false,
       speedKmh: 200,
       yawDeg: 0.0,
-      brakingG: 0.0
+      brakingG: 0.0,
+      springFrontCorner: 125,
+      springRearCorner: 118,
+      trackSurface: 'smooth'
     }
   },
   street_baseline: {
@@ -170,7 +179,10 @@ export const PRESETS = {
       airbrakeActive: false,
       speedKmh: 200,
       yawDeg: 0.0,
-      brakingG: 0.0
+      brakingG: 0.0,
+      springFrontCorner: 52,
+      springRearCorner: 48,
+      trackSurface: 'bumpy'
     }
   }
 };
@@ -197,8 +209,8 @@ export const TRACK_SCENARIOS = {
   braking: {
     id: 'braking',
     label: 'Brek Keras (1.4G)',
-    desc: 'Brek kecemasan 240 → 80 km/j — hidung menjunam (nose dive), CoP beralih ke hadapan, Airbrake membantu kestabilan.',
-    speedKmh: 220,
+    desc: 'Zon brek pertengahan 160 km/j (240 → 80 km/j) — hidung menjunam, diffuser terangkat (hilang ground seal), CoP melonjak ke hadapan!',
+    speedKmh: 160,
     brakingG: 1.4,
     drsActive: false,
     airbrakeActive: true

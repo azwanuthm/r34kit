@@ -11,10 +11,9 @@ import {
   exportLearningReportHTML
 } from './paramExporter.js';
 
-// Keadaan Aplikasi
 let state = { ...PRESETS.gt3_sepang.params };
 let activePresetId = 'gt3_sepang';
-let refResult = null; // Rujukan A yang dikunci
+let refResult = null;
 let vizOptions = {
   transparentBody: true,
   showCpMap: true,
@@ -25,13 +24,11 @@ let vizOptions = {
 const viewer = new StudioViewer3D(document.getElementById('canvas-container'));
 let cadWorker = null;
 
-// Elemen DOM
 const presetGrid = document.getElementById('preset-grid');
 const presetDesc = document.getElementById('preset-desc');
 const scenarioGrid = document.getElementById('scenario-grid');
 const scenarioDesc = document.getElementById('scenario-desc');
 
-// Bina Butang Pratetap Industri
 function renderPresetButtons() {
   presetGrid.innerHTML = '';
   Object.values(PRESETS).forEach((pr) => {
@@ -59,7 +56,6 @@ function renderPresetButtons() {
     : 'Konfigurasi tersuai oleh pelajar.';
 }
 
-// Bina Butang Senario Tab 3
 function renderScenarioButtons() {
   scenarioGrid.innerHTML = '';
   Object.values(TRACK_SCENARIOS).forEach((sc) => {
@@ -80,7 +76,6 @@ function renderScenarioButtons() {
   });
 }
 
-// Segerakkan semua input UI dengan objek state
 function syncInputsFromState() {
   state = enforceConstraints(state);
   const setVal = (id, val) => {
@@ -101,34 +96,38 @@ function syncInputsFromState() {
   setVal('inp-trackSpeed', state.speedKmh);
   setVal('inp-yawDeg', state.yawDeg);
   setVal('inp-brakingG', state.brakingG);
+  setVal('inp-springFront', state.springFrontCorner);
+  setVal('inp-springRear', state.springRearCorner);
 
   document.getElementById('chk-wingEnabled').checked = state.wingEnabled;
   document.getElementById('wing-controls').style.opacity = state.wingEnabled ? '1' : '0.45';
   document.getElementById('wing-controls').style.pointerEvents = state.wingEnabled ? 'auto' : 'none';
 
-  // Canards buttons
   document.querySelectorAll('.canard-btn').forEach((b) => {
     const on = Number(b.dataset.canards) === state.canards;
     b.className = `canard-btn py-1.5 rounded-lg border text-[11px] font-semibold transition ${
       on ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
     }`;
   });
-  // Strakes buttons
   document.querySelectorAll('.strake-btn').forEach((b) => {
     const on = Number(b.dataset.strakes) === state.diffuserStrakes;
     b.className = `strake-btn py-1 rounded-lg border text-[11px] font-semibold transition ${
       on ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
     }`;
   });
-  // Endplate buttons
   document.querySelectorAll('.ep-btn').forEach((b) => {
     const on = b.dataset.ep === state.endplateSize;
     b.className = `ep-btn py-1 rounded-lg border text-[11px] font-semibold transition ${
       on ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
     }`;
   });
+  document.querySelectorAll('.surface-btn').forEach((b) => {
+    const on = b.dataset.surface === state.trackSurface;
+    b.className = `surface-btn py-1 rounded-lg border text-[11px] font-semibold transition ${
+      on ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+    }`;
+  });
 
-  // DRS & Airbrake
   const btnDrs = document.getElementById('btn-drs');
   btnDrs.textContent = state.drsActive ? 'DRS: AKTIF (-12°)' : 'DRS: TUTUP';
   btnDrs.className = `py-2 px-2 rounded-xl border text-xs font-semibold transition ${
@@ -149,7 +148,7 @@ function updateAll() {
   lastResult = res;
   const p = res.params;
 
-  // Label nilai slider
+  // Label nilai slider Tab 1 & Tab 2
   document.getElementById('val-splitterLength').textContent = `${p.splitterLength} mm`;
   document.getElementById('val-frontRideHeight').textContent = `${p.frontRideHeight} mm`;
   document.getElementById('val-diffuserAngle').textContent = `${p.diffuserAngle.toFixed(1)}°`;
@@ -160,24 +159,45 @@ function updateAll() {
   document.getElementById('val-wingChord').textContent = `${p.wingChord} mm`;
   document.getElementById('val-wingHeight').textContent = `${p.wingHeight} mm`;
   document.getElementById('val-speedKmh').textContent = `${p.speedKmh} km/j (${res.speedMs.toFixed(1)} m/s)`;
-  document.getElementById('val-trackSpeed').textContent = `${p.speedKmh} km/j`;
   document.getElementById('val-yawDeg').textContent = `${p.yawDeg.toFixed(1)}°`;
+
+  // Label Tab 3 (Suspensi, Kelajuan, Brek)
+  document.getElementById('val-springFront').textContent = `${p.springFrontCorner} N/mm (${res.fnFrontHz.toFixed(2)} Hz)`;
+  document.getElementById('val-springRear').textContent = `${p.springRearCorner} N/mm (${res.fnRearHz.toFixed(2)} Hz)`;
+  document.getElementById('val-trackSpeed').textContent = `${p.speedKmh} km/j`;
   document.getElementById('val-brakingG').textContent = `${p.brakingG.toFixed(1)} G`;
 
-  // Kad Metrik Gelap
-  document.getElementById('m-df').textContent = `${res.totalDownforce.toFixed(0)} N (${res.downforceKgf.toFixed(0)} kgf)`;
-  document.getElementById('m-drag').textContent = `${res.totalDrag.toFixed(0)} N (${res.totalCd.toFixed(3)})`;
-  document.getElementById('m-ld').textContent = res.ldRatio.toFixed(2);
-  document.getElementById('m-bal').textContent = `${res.aeroBalanceFrontPct.toFixed(1)}% F`;
-  document.getElementById('m-rh').textContent = `${res.hf_dyn_mm.toFixed(0)} / ${res.hr_dyn_mm.toFixed(0)} mm (${res.rakeDeg.toFixed(1)}°)`;
-  document.getElementById('m-perf').textContent = `${res.vMaxKmh.toFixed(0)} km/j · ${res.corneringG.toFixed(2)} G`;
-  document.getElementById('m-brake').textContent = `${res.brakingDist200to80_m.toFixed(1)} m`;
-
-  // Bar CoG vs CoP di Tab 3
+  // Telemetri Platform di Tab 3
   document.getElementById('lbl-cop-pos').textContent = `● CoP: ${res.copFromFrontPct.toFixed(1)}%`;
   document.getElementById('bar-cop-pin').style.left = `${Math.max(5, Math.min(95, res.copFromFrontPct))}%`;
+
+  const absDelta = Math.abs(res.deltaCopPct);
+  const dirStr = absDelta < 0.2 ? '' : res.deltaCopPct < 0 ? ' ke Depan' : ' ke Blkg';
+  const deltaEl = document.getElementById('val-deltaCop');
+  deltaEl.textContent = `${absDelta.toFixed(1)}%${dirStr} (${res.pitchStabilityLabel})`;
+  deltaEl.className = `font-mono font-semibold ${absDelta > 3.5 ? 'text-amber-300' : 'text-emerald-300'}`;
+
   document.getElementById('val-squatF').textContent = `${res.squatFront_mm.toFixed(1)} mm`;
   document.getElementById('val-squatR').textContent = `${res.squatRear_mm.toFixed(1)} mm`;
+
+  // Bar "Downforce Murah vs Mahal"
+  const uPct = Math.round(res.underbodySharePct);
+  const upPct = Math.max(0, 100 - uPct);
+  document.getElementById('lbl-df-under').textContent = `Lantai (Murah): ${uPct}%`;
+  document.getElementById('lbl-df-upper').textContent = `Atas (Mahal): ${upPct}%`;
+  document.getElementById('bar-df-under').style.width = `${uPct}%`;
+  document.getElementById('bar-df-upper').style.width = `${upPct}%`;
+  document.getElementById('lbl-ld-under').textContent = `L/D Lantai: ${res.underbodyLD.toFixed(1)}`;
+  document.getElementById('lbl-ld-upper').textContent = `L/D Sayap: ${res.upperLD.toFixed(1)}`;
+
+  // Kad Metrik Gelap (Kanan Bawah)
+  document.getElementById('m-df').textContent = `${res.totalDownforce.toFixed(0)} N (${res.downforceKgf.toFixed(0)} kgf)`;
+  document.getElementById('m-source').textContent = `${uPct}% Lantai · ${upPct}% Atas`;
+  document.getElementById('m-drag').textContent = `${res.totalDrag.toFixed(0)} N · L/D ${res.ldRatio.toFixed(2)}`;
+  document.getElementById('m-bal').textContent = `${res.aeroBalanceFrontPct.toFixed(1)}% F (${res.deltaCopPct >= 0 ? '+' : ''}${res.deltaCopPct.toFixed(1)}%)`;
+  document.getElementById('m-rh').textContent = `${res.hf_dyn_mm.toFixed(0)}/${res.hr_dyn_mm.toFixed(0)} mm · ${res.fnAvgHz.toFixed(1)} Hz`;
+  document.getElementById('m-corner').textContent = `${res.corneringG80.toFixed(2)} G · ${res.corneringG200.toFixed(2)} G`;
+  document.getElementById('m-perf').textContent = `${res.vMaxKmh.toFixed(0)} km/j · ${res.brakingDist200to80_m.toFixed(1)} m`;
 
   // Banner Status & Lencana Metrik
   const banner = document.getElementById('status-banner');
@@ -199,11 +219,11 @@ function updateAll() {
     mBadge.textContent = 'LANCAR';
   }
 
-  // Diagnostik Pintar di Panel Kiri
+  // Diagnostik Pintar
   const diagBox = document.getElementById('diag-box');
   if (res.warnings.length === 0) {
     diagBox.innerHTML = `<div class="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-[11px] text-emerald-800">
-      <strong>✓ Reka Bentuk Seimbang:</strong> Aliran pada splitter, diffuser dan sayap belakang melekat lancar tanpa stall. Keseimbangan CoP stabil untuk selekoh laju.
+      <strong>✓ Platform &amp; Aero Seimbang:</strong> Aliran pada splitter, diffuser dan sayap belakang melekat lancar, manakala anjakan CoP kekal terkawal (${res.pitchStabilityLabel}).
     </div>`;
   } else {
     diagBox.innerHTML = res.warnings.map((w) => {
@@ -218,7 +238,7 @@ function updateAll() {
     }).join('');
   }
 
-  // Kemas Kini Graf 2D SVG
+  // Graf 2D SVG
   document.getElementById('chart-cp').innerHTML = renderCpProfileSVG(
     res.cpProfile,
     refResult ? refResult.cpProfile : null,
@@ -227,13 +247,12 @@ function updateAll() {
   const tradeoffPts = computeTradeoffCurve(p);
   document.getElementById('chart-tradeoff').innerHTML = renderTradeoffSVG(tradeoffPts, res, refResult);
 
-  // Kemas Kini Model 3D
+  // Model 3D
   viewer.updateCar(res, vizOptions);
 }
 
-// ==================== PENGENDALI ACARA (EVENT LISTENERS) ====================
+// ==================== PENGENDALI ACARA ====================
 
-// Tab Switching
 document.querySelectorAll('.tab-btn').forEach((btn) => {
   btn.onclick = () => {
     const tab = btn.dataset.tab;
@@ -247,7 +266,6 @@ document.querySelectorAll('.tab-btn').forEach((btn) => {
   };
 });
 
-// Kamera Piawai & Keratan Rentas
 document.querySelectorAll('.cam-btn').forEach((btn) => {
   btn.onclick = () => {
     document.querySelectorAll('.cam-btn').forEach((b) => {
@@ -268,7 +286,6 @@ document.getElementById('chk-section').onchange = (e) => {
   if (lastResult) viewer.updateCar(lastResult, vizOptions);
 };
 
-// Pengikat Slider Parametrik
 function bindSlider(id, key, isFloat = false) {
   const el = document.getElementById(id);
   el.oninput = (e) => {
@@ -297,6 +314,8 @@ bindSlider('inp-speedKmh', 'speedKmh');
 bindSlider('inp-trackSpeed', 'speedKmh');
 bindSlider('inp-yawDeg', 'yawDeg', true);
 bindSlider('inp-brakingG', 'brakingG', true);
+bindSlider('inp-springFront', 'springFrontCorner');
+bindSlider('inp-springRear', 'springRearCorner');
 
 document.getElementById('sel-wingProfile').onchange = (e) => {
   activePresetId = 'custom';
@@ -343,6 +362,16 @@ document.querySelectorAll('.ep-btn').forEach((b) => {
   };
 });
 
+document.querySelectorAll('.surface-btn').forEach((b) => {
+  b.onclick = () => {
+    activePresetId = 'custom';
+    state.trackSurface = b.dataset.surface;
+    syncInputsFromState();
+    renderPresetButtons();
+    updateAll();
+  };
+});
+
 document.getElementById('btn-drs').onclick = () => {
   state.drsActive = !state.drsActive;
   if (state.drsActive) state.airbrakeActive = false;
@@ -357,12 +386,10 @@ document.getElementById('btn-airbrake').onclick = () => {
   updateAll();
 };
 
-// Visualisasi Fizik 3D
 document.getElementById('viz-cp').onchange = (e) => { vizOptions.showCpMap = e.target.checked; updateAll(); };
 document.getElementById('viz-stream').onchange = (e) => { vizOptions.showStreamlines = e.target.checked; updateAll(); };
 document.getElementById('viz-vectors').onchange = (e) => { vizOptions.showVectors = e.target.checked; updateAll(); };
 
-// Kunci Rujukan (A)
 const btnLockRef = document.getElementById('btn-lock-ref');
 btnLockRef.onclick = () => {
   if (refResult) {
@@ -377,7 +404,6 @@ btnLockRef.onclick = () => {
   updateAll();
 };
 
-// Eksport STEP (Web Worker Lazy-Loaded)
 function triggerStepExport(includeDomain) {
   const statusEl = document.getElementById('export-status');
   statusEl.classList.remove('hidden');
@@ -408,13 +434,11 @@ document.getElementById('btn-csv').onclick = () => exportSpeedSweepCSV(state);
 document.getElementById('btn-txt').onclick = () => exportParamsTXT(lastResult);
 document.getElementById('btn-report-html').onclick = () => exportLearningReportHTML(lastResult);
 
-// Modal Panduan Fizik
 const modal = document.getElementById('modal-guide');
 document.getElementById('btn-open-guide').onclick = () => modal.classList.remove('hidden');
 document.getElementById('btn-close-guide').onclick = () => modal.classList.add('hidden');
 modal.onclick = (e) => { if (e.target === modal) modal.classList.add('hidden'); };
 
-// Mulakan Aplikasi
 renderPresetButtons();
 renderScenarioButtons();
 syncInputsFromState();
