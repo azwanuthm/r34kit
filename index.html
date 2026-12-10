@@ -53,6 +53,10 @@
         <input id="viz-vectors" type="checkbox" checked class="rounded text-blue-600 w-3.5 h-3.5" />
         <span>Vektor &amp; Laluan</span>
       </label>
+      <label class="flex items-center gap-1 cursor-pointer" title="Tunjuk/sorok siluet hologram Ghost Car ramalan di Tab 4 (Dinamik)">
+        <input id="viz-ghost" type="checkbox" checked class="rounded text-blue-600 w-3.5 h-3.5" />
+        <span>Ghost Car</span>
+      </label>
       <div class="w-px h-3.5 bg-slate-200"></div>
       <span id="status-banner" class="px-2.5 py-0.5 rounded-full text-[10.5px] font-bold tracking-wide bg-emerald-50 text-emerald-700 border border-emerald-200">
         SEIMBANG · L/D 2.73
@@ -390,8 +394,8 @@
             <span id="d-bal" class="font-mono font-semibold text-amber-300">47.1% F · 56.7%</span>
           </div>
           <div class="flex justify-between">
-            <span class="text-slate-400">Gradien K<sub>us</sub> (Kelajuan Ini)</span>
-            <span id="d-kus" class="font-mono font-semibold text-emerald-300">+0.34 °/g</span>
+            <span class="text-slate-400">Gradien K<sub>us</sub> / Gelincir (&beta;)</span>
+            <span id="d-kus" class="font-mono font-semibold text-emerald-300">+0.34 °/g · β +1.5°</span>
           </div>
           <div class="flex justify-between">
             <span class="text-slate-400">Tayar Kritikal (MF 5.2)</span>
@@ -496,7 +500,7 @@
         <p><strong class="text-slate-900">Tab 1 (Kit):</strong> Reka bentuk <em>Front Splitter</em>, <em>Canards</em>, <em>Rear Diffuser</em>, dan <em>Rear Wing</em>. Perhatikan peta warna tekanan C<sub>p</sub> dan imbangan CoP vs CoG.</p>
         <p><strong class="text-slate-900">Tab 2 (CFD):</strong> Laraskan kelajuan terowong angin, eksport fail <strong>.STEP Multi-Body</strong>, atau muat turun <strong>Laporan Lengkap &amp; Verifikasi Fizik (.html)</strong> yang menghuraikan semua persamaan matematik di sebalik enjin ini.</p>
         <p><strong class="text-slate-900">Tab 3 (Casis):</strong> Tala kekakuan spring (Hz), Bar Anti-Oleng (ARB/LLTD), Imbangan Brek, dan agihan tork ATTESA AWD untuk menyokong beban aerodinamik anda.</p>
-        <p><strong class="text-slate-900">Tab 4 (Dinamik):</strong> Uji kereta anda pada 4 manuver berpandu! Di tab ini, kereta akan <strong>membelok, mengoleng (roll), dan melukis laluan sebenar vs laluan sasaran</strong> di atas grid, berserta gegelung cengkaman 4 tayar di atas jalan (Hijau = Cengkam, Kuning = Hampir Had, Merah = Tepu/Gelincir).</p>
+        <p><strong class="text-slate-900">Tab 4 (Dinamik):</strong> Uji kereta anda pada 4 manuver berpandu! Di tab ini, kamera bertukar ke sudut <em>Chase-Iso</em> (cuba juga pandangan <strong>Atas</strong>), laluan bermula tepat dari <strong>CoG</strong>, dan siluet hologram <strong>Ghost Car</strong> (boleh ditogol di bar atas) menunjukkan posisi ramalan serta <strong>Sudut Gelincir Badan (&beta;)</strong>: <em>Understeer</em> melebar keluar garisan kelabu, manakala <em>Spin-Out</em> meluncur tangen keluar sambil casis berpusing ke dalam!</p>
       </div>
     </div>
   </div>

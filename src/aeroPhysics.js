@@ -1,4 +1,4 @@
-// Enjin Fizik Kuasi-3D Berganding v9 — 5 Bidang In Tandem + Amaran Kontekstual + Naratif Sebab-Akibat (BNR34 GT3)
+// Enjin Fizik Kuasi-3D Berganding v11 — 5 Bidang In Tandem + Amaran Kontekstual + Naratif Sebab-Akibat (BNR34 GT3)
 import { CAR_SPECS, WING_PROFILES } from './presets.js';
 
 const RHO = 1.225;  // kg/m^3 (aras laut, 15°C)
@@ -627,28 +627,71 @@ function evaluateFourWheelFriction(p, cur, kusCurrent) {
   const frontUtilMax = Math.max(wheels.FL.util, wheels.FR.util);
   const rearUtilMax = Math.max(wheels.RL.util, wheels.RR.util);
 
-  // Kecenderungan laluan sebenar berbanding laluan sasaran (-1 = oversteer dalam, 0 = neutral, +1 = understeer melebar)
+  // Keseimbangan ketepuan 4-roda secara berterusan (mengambil kira ketepuan FL/FR DAN RL/RR!)
+  // Tayar luar (FR, RR) membawa 65% autoriti gandar, tayar dalam (FL, RL) 35%
+  const frontSat = Math.max(0, wheels.FL.util - 0.95) * 0.35 + Math.max(0, wheels.FR.util - 0.95) * 0.65;
+  const rearSat = Math.max(0, wheels.RL.util - 0.95) * 0.35 + Math.max(0, wheels.RR.util - 0.95) * 0.65;
+  const bothRearSat = wheels.RL.util >= 0.98 && wheels.RR.util >= 0.98;
+  const bothFrontSat = wheels.FL.util >= 0.98 && wheels.FR.util >= 0.98;
+
+  let regime = 'straight';
   let pathDeviation = 0;
-  let handlingState = 'Seimbang (Neutral)';
+  let cogCurvatureScale = 1.0;
+  let bodySlipAngleDeg = 0.0;
+  let yawSpinRateCue = 0.0;
+  let handlingState = 'Garis Lurus';
+
   if (ayG > 0.05) {
-    if (rearUtilMax > 0.98 && rearUtilMax > frontUtilMax + 0.04) {
+    if ((bothRearSat && rearSat > frontSat + 0.08) || (rearSat > 0.32 && rearSat > frontSat + 0.14)) {
+      // SPIN-OUT / OVERSTEER EKSTREM:
+      // Gandar belakang hilang cengkaman memusat -> CoG meluncur tangen KELUAR (cogCurvatureScale < 1.0)
+      // sementara casis berpusing ke dalam (sudut gelincir badan beta yang besar!).
+      // Jika tayar hadapan (cth FL 100%) juga tepu, tarikan masuk hadapan dilemahkan (frontPullDamp).
+      const spinIntensity = clamp((rearSat - frontSat * 0.6) * 1.4, 0.35, 1.0);
+      const frontPullDamp = clamp(1.0 - frontSat * 0.5, 0.65, 1.0);
+      regime = 'spin_out';
       pathDeviation = -1.0;
-      handlingState = 'Oversteer (Ekor Menghanyut)';
-    } else if (frontUtilMax > 0.98 && frontUtilMax >= rearUtilMax) {
+      cogCurvatureScale = clamp(0.62 - 0.32 * spinIntensity - 0.12 * frontSat, 0.22, 0.65);
+      bodySlipAngleDeg = clamp((16.0 + 28.0 * spinIntensity) * frontPullDamp, 15.0, 44.0);
+      yawSpinRateCue = spinIntensity;
+      handlingState = 'Spin-Out (Oversteer Ekstrem)';
+    } else if (bothFrontSat || (frontSat > 0.12 && frontSat >= rearSat)) {
+      // UNDERSTEER TEPU (WASH-OUT):
+      // Tayar hadapan tepu -> CoG melebar lurus keluar secara tangen, muncung gagal memusing masuk.
+      const plow = clamp(frontSat * 1.6 + 0.35, 0.35, 1.0);
+      regime = 'understeer_plow';
       pathDeviation = +1.0;
-      handlingState = 'Understeer (Hidung Melebar)';
-    } else if (kusCurrent < -0.02) {
-      pathDeviation = clamp(kusCurrent * 2.2, -0.95, -0.2);
-      handlingState = 'Oversteer Aerodinamik';
-    } else if (kusCurrent > 0.42) {
-      pathDeviation = clamp((kusCurrent - 0.25) * 1.4, 0.25, 0.9);
+      cogCurvatureScale = clamp(0.72 - 0.38 * plow, 0.28, 0.72);
+      bodySlipAngleDeg = -clamp(2.5 + 5.0 * plow, 2.0, 8.0);
+      yawSpinRateCue = 0.0;
+      handlingState = 'Understeer Tepu (Hidung Melebar)';
+    } else if (rearUtilMax >= 0.98 || kusCurrent < -0.02) {
+      // OVERSTEER RINGAN / TERKAWAL:
+      // Ekor mula menghayun (beta positif), lengkung CoG hanya sedikit lebih rapat jika gandar depan masih cengkam.
+      const osMag = clamp(Math.abs(Math.min(0, kusCurrent)) * 2.5 + rearSat * 1.2 + (rearUtilMax >= 0.98 ? 0.25 : 0), 0.2, 0.85);
+      regime = 'mild_oversteer';
+      pathDeviation = -osMag;
+      cogCurvatureScale = clamp(1.0 + 0.12 * osMag * Math.max(0, 1.0 - frontSat * 2.0) - rearSat * 0.35, 0.80, 1.12);
+      bodySlipAngleDeg = clamp(4.0 + 10.0 * osMag, 3.5, 14.0);
+      yawSpinRateCue = osMag * 0.45;
+      handlingState = 'Oversteer Ringan (Ekor Lincah)';
+    } else if (kusCurrent > 0.40) {
+      const usMag = clamp((kusCurrent - 0.25) * 1.1, 0.25, 0.80);
+      regime = 'understeer';
+      pathDeviation = +usMag;
+      cogCurvatureScale = clamp(1.0 - 0.32 * usMag, 0.65, 0.92);
+      bodySlipAngleDeg = clamp(1.0 - 2.5 * usMag, -3.0, 1.0);
+      yawSpinRateCue = 0.0;
       handlingState = 'Understeer Ketara';
     } else {
-      pathDeviation = clamp(kusCurrent * 0.55, -0.2, 0.28);
-      handlingState = 'Understeer Ringan (Stabil)';
+      const usLight = clamp(kusCurrent * 0.4, -0.15, 0.20);
+      regime = 'neutral';
+      pathDeviation = usLight;
+      cogCurvatureScale = clamp(1.0 - 0.14 * usLight, 0.92, 1.04);
+      bodySlipAngleDeg = clamp(1.8 - 2.5 * usLight, 0.5, 3.0);
+      yawSpinRateCue = 0.0;
+      handlingState = 'Seimbang (Stabil)';
     }
-  } else {
-    handlingState = 'Garis Lurus';
   }
 
   // Semakan Imbangan Brek optimum pada rujukan brek semasa (atau 1.4G jika tidak membrek)
@@ -673,7 +716,12 @@ function evaluateFourWheelFriction(p, cur, kusCurrent) {
     turnRadius_m,
     steerAngleDeg,
     rollAngleDeg,
+    regime,
     pathDeviation,
+    cogCurvatureScale,
+    bodySlipAngleDeg,
+    yawSpinRateCue,
+    isSpinOut: regime === 'spin_out',
     handlingState,
     wheels,
     criticalWheel,
@@ -994,11 +1042,19 @@ export function solveCarAero(rawParams, options = {}) {
   if (p.activeScenario === 'straight') {
     narrativeText = `Pada laluan lurus ${p.speedKmh} km/j, kit aero menjana ${(cur.totalDownforce / G).toFixed(0)} kgf daya tekan (${Math.round(cur.underbodySharePct)}% daripada lantai bawah) pada kos seretan ${cur.totalDrag.toFixed(0)} N (V_max ${vMaxKmh.toFixed(0)} km/j). Spring ${p.springFrontCorner}/${p.springRearCorner} N/mm mengekalkan h_f dinamik pada ${cur.hf_dyn_mm.toFixed(0)} mm manakala tork seretan mengangkat muncung sebanyak ${cur.dragPitchTransferN.toFixed(0)} N.`;
   } else if (p.activeScenario === 'braking') {
-    narrativeText = `Semasa brek ${p.brakingG.toFixed(1)}G pada ${p.speedKmh} km/j, pemindahan berat memampatkan spring hadapan sebanyak ${cur.squatFront_mm.toFixed(1)} mm (h_f = ${cur.hf_dyn_mm.toFixed(0)} mm) dan beban optimum brek beralih ke ${dynamics4W.optBrakeBiasPct.toFixed(0)}% depan. Tetapan Brake Bias anda (${p.brakeBiasFront.toFixed(1)}% F) berada dalam status "${dynamics4W.brakeVerdict}" dengan tayar paling sibuk ${dynamics4W.criticalWheel.id} (${Math.round(dynamics4W.criticalWheel.util * 100)}%).`;
+    const spinNote = dynamics4W.isSpinOut
+      ? ` Kedua-dua tayar belakang terkunci/tepu — Ghost Car menunjukkan CoG meluncur tangen keluar sementara casis berpusing ke dalam (β = +${dynamics4W.bodySlipAngleDeg.toFixed(0)}°)!`
+      : ` Tetapan Brake Bias anda (${p.brakeBiasFront.toFixed(1)}% F) berada dalam status "${dynamics4W.brakeVerdict}" (β = ${dynamics4W.bodySlipAngleDeg >= 0 ? '+' : ''}${dynamics4W.bodySlipAngleDeg.toFixed(1)}°).`;
+    narrativeText = `Semasa brek ${p.brakingG.toFixed(1)}G pada ${p.speedKmh} km/j, pemindahan berat memampatkan spring hadapan ${cur.squatFront_mm.toFixed(1)} mm (h_f = ${cur.hf_dyn_mm.toFixed(0)} mm) dan beban optimum brek beralih ke ${dynamics4W.optBrakeBiasPct.toFixed(0)}% depan.${spinNote}`;
   } else if (p.activeScenario === 'corner_exit') {
     narrativeText = `Keluar selekoh ${p.speedKmh} km/j pada ${p.throttlePct}% pendikit: downforce hadapan (${frontAeroN.toFixed(0)} N) membesarkan cengkaman tayar hadapan (FR: ${(dynamics4W.wheels.FR.Fz / 1000).toFixed(1)} kN), membolehkan ATTESA menyalur ${p.awdFrontPct}% tork ke hadapan. Tayar ${dynamics4W.criticalWheel.id} menggunakan ${Math.round(dynamics4W.criticalWheel.util * 100)}% bulatan geseran MF 5.2 (${dynamics4W.handlingState}).`;
   } else {
-    narrativeText = `Di selekoh ${p.speedKmh} km/j (${dynamics4W.ayG.toFixed(2)}G, R = ${Math.round(dynamics4W.turnRadius_m)} m), gabungan Aero Balance (${cur.aeroBalanceLabel}) dan LLTD ARB (${cur.lltdFrontPct.toFixed(1)}% F) menghasilkan K_us = ${kusCurrent >= 0 ? '+' : ''}${kusCurrent.toFixed(2)} °/g (${dynamics4W.handlingState}). Casis mengoleng ${dynamics4W.rollAngleDeg.toFixed(2)}° dengan tayar luar ${dynamics4W.criticalWheel.id} pada ${Math.round(dynamics4W.criticalWheel.util * 100)}% had cengkaman.`;
+    const slipNote = dynamics4W.isSpinOut
+      ? ` Tayar belakang hilang cengkaman — CoG terbabas keluar secara tangen sementara casis berpusing (β = +${dynamics4W.bodySlipAngleDeg.toFixed(0)}°).`
+      : dynamics4W.regime === 'understeer_plow'
+      ? ` Tayar hadapan tepu (${Math.round(dynamics4W.frontUtilMax * 100)}%) — Ghost Car melebar keluar dari garisan sasaran kelabu.`
+      : ` Casis mengoleng ${dynamics4W.rollAngleDeg.toFixed(2)}° (β = ${dynamics4W.bodySlipAngleDeg >= 0 ? '+' : ''}${dynamics4W.bodySlipAngleDeg.toFixed(1)}°) dengan tayar ${dynamics4W.criticalWheel.id} pada ${Math.round(dynamics4W.criticalWheel.util * 100)}% had.`;
+    narrativeText = `Di selekoh ${p.speedKmh} km/j (${dynamics4W.ayG.toFixed(2)}G, R = ${Math.round(dynamics4W.turnRadius_m)} m), gabungan Aero Balance (${cur.aeroBalanceLabel}) dan LLTD ARB (${cur.lltdFrontPct.toFixed(1)}% F) menghasilkan K_us = ${kusCurrent >= 0 ? '+' : ''}${kusCurrent.toFixed(2)} °/g (${dynamics4W.handlingState}).${slipNote}`;
   }
 
   return {

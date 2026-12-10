@@ -1,4 +1,4 @@
-// Pengurus Kanvas 3D Studio Cerah Minimalis (Three.js + OrbitControls + Section View)
+// Pengurus Kanvas 3D Studio Cerah Minimalis v11 (Three.js + OrbitControls + Chase-Iso Dinamik)
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { buildCarAssembly } from './carBuilder.js';
@@ -12,7 +12,7 @@ export class StudioViewer3D {
     const w = container.clientWidth || window.innerWidth;
     const h = container.clientHeight || window.innerHeight;
 
-    this.camera = new THREE.PerspectiveCamera(40, w / h, 0.1, 100);
+    this.camera = new THREE.PerspectiveCamera(40, w / h, 0.1, 120);
     this.camera.position.set(-4.6, 2.35, 4.3);
 
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -28,7 +28,7 @@ export class StudioViewer3D {
     this.controls.dampingFactor = 0.06;
     this.controls.target.set(0.1, 0.65, 0);
     this.controls.minDistance = 2.0;
-    this.controls.maxDistance = 14.0;
+    this.controls.maxDistance = 24.0;
     this.controls.maxPolarAngle = Math.PI / 2 - 0.02;
 
     // Pencahayaan Studio Lembut
@@ -41,24 +41,24 @@ export class StudioViewer3D {
     keyLight.castShadow = true;
     keyLight.shadow.mapSize.set(2048, 2048);
     keyLight.shadow.camera.near = 1;
-    keyLight.shadow.camera.far = 25;
-    keyLight.shadow.camera.left = -5;
-    keyLight.shadow.camera.right = 5;
-    keyLight.shadow.camera.top = 5;
-    keyLight.shadow.camera.bottom = -5;
+    keyLight.shadow.camera.far = 30;
+    keyLight.shadow.camera.left = -9;
+    keyLight.shadow.camera.right = 6;
+    keyLight.shadow.camera.top = 7;
+    keyLight.shadow.camera.bottom = -7;
     this.scene.add(keyLight);
 
     const fillLight = new THREE.DirectionalLight(0xDBEAFE, 0.45);
     fillLight.position.set(6, 4, -5);
     this.scene.add(fillLight);
 
-    // Permukaan Jalan & Grid Perspektif Halus
-    const grid = new THREE.GridHelper(18, 36, 0xCBD5E1, 0xE2E8F0);
-    grid.position.y = 0.001;
+    // Permukaan Jalan & Grid Perspektif Halus (28m supaya Ghost Car & Laluan CoG sentiasa dalam grid)
+    const grid = new THREE.GridHelper(28, 56, 0xCBD5E1, 0xE2E8F0);
+    grid.position.set(-2.0, 0.001, 0.0);
     this.scene.add(grid);
 
     const ground = new THREE.Mesh(
-      new THREE.PlaneGeometry(30, 30),
+      new THREE.PlaneGeometry(40, 40),
       new THREE.ShadowMaterial({ opacity: 0.14 })
     );
     ground.rotation.x = -Math.PI / 2;
@@ -91,7 +91,36 @@ export class StudioViewer3D {
     this.sectionEnabled = enabled;
   }
 
-  setCameraPreset(view) {
+  setCameraPreset(view, isDynamicTab = false) {
+    if (isDynamicTab) {
+      // Bingkai kamera luas khusus untuk Tab 4 Dinamik supaya Kereta Utama + Laluan CoG + Ghost Car jelas kelihatan
+      let t = new THREE.Vector3(-2.4, 0.5, 0.7);
+      switch (view) {
+        case 'iso':
+          this.camera.position.set(7.6, 5.2, -3.2);
+          break;
+        case 'front':
+          this.camera.position.set(-10.8, 2.4, 1.0);
+          t.set(-2.4, 0.55, 0.6);
+          break;
+        case 'side':
+          this.camera.position.set(-2.2, 2.0, 11.2);
+          t.set(-2.2, 0.55, 0.6);
+          break;
+        case 'top':
+          this.camera.position.set(-2.5, 17.5, 1.0);
+          t.set(-2.5, 0.4, 0.9);
+          break;
+        case 'rear':
+          this.camera.position.set(7.0, 2.2, 0.0);
+          t.set(-2.2, 0.55, 0.5);
+          break;
+      }
+      this.controls.target.copy(t);
+      this.controls.update();
+      return;
+    }
+
     const t = new THREE.Vector3(0.1, 0.65, 0);
     switch (view) {
       case 'iso':
@@ -149,13 +178,11 @@ export class StudioViewer3D {
     requestAnimationFrame(() => this.animate());
     const dt = Math.min(this.clock.getDelta(), 0.05);
 
-    // Animasi putaran 4 roda (kelajuan sudut = V / R)
-    const omega = (this.currentSpeedMs / 0.34) * 0.25; // Diskalakan supaya sedap dipandang
+    const omega = (this.currentSpeedMs / 0.34) * 0.25;
     for (const w of this.wheels) {
       w.rotation.z += omega * dt;
     }
 
-    // Animasi zarah garisan arus
     const flowFactor = Math.max(0.4, this.currentSpeedMs / 55);
     for (const fp of this.flowParticles) {
       fp.t = (fp.t + fp.speed * flowFactor * dt) % 1;

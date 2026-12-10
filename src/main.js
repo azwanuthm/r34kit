@@ -27,7 +27,8 @@ let vizOptions = {
   transparentBody: true,
   showCpMap: true,
   showStreamlines: true,
-  showVectors: true
+  showVectors: true,
+  showGhostCar: true
 };
 
 const viewer = new StudioViewer3D(document.getElementById('canvas-container'));
@@ -250,8 +251,9 @@ function updateAll() {
     : `0.0 kN · Drag ${res.totalDrag.toFixed(0)} N`;
   document.getElementById('d-bal').textContent = `${res.aeroBalanceLabel} · ${res.lltdFrontPct.toFixed(1)}%`;
   const dKus = document.getElementById('d-kus');
-  dKus.textContent = `${res.kusCurrent >= 0 ? '+' : ''}${res.kusCurrent.toFixed(2)} °/g${res.vCrossKmh ? ` (V×${res.vCrossKmh.toFixed(0)})` : ''}`;
-  dKus.className = `font-mono font-semibold ${res.kusCurrent < 0 ? 'text-rose-400' : 'text-emerald-300'}`;
+  const betaStr = `β ${dyn.bodySlipAngleDeg >= 0 ? '+' : ''}${dyn.bodySlipAngleDeg.toFixed(1)}°`;
+  dKus.textContent = `${res.kusCurrent >= 0 ? '+' : ''}${res.kusCurrent.toFixed(2)} °/g · ${betaStr}`;
+  dKus.className = `font-mono font-semibold ${(res.kusCurrent < 0 || dyn.isSpinOut) ? 'text-rose-400' : Math.abs(dyn.bodySlipAngleDeg) > 6 ? 'text-amber-300' : 'text-emerald-300'}`;
 
   const cw = dyn.criticalWheel;
   const dTire = document.getElementById('d-tire');
@@ -353,8 +355,18 @@ function updateAll() {
 
 // ==================== PENGENDALI ACARA ====================
 
+function highlightCamBtn(camName) {
+  document.querySelectorAll('.cam-btn').forEach((b) => {
+    const on = b.dataset.cam === camName;
+    b.className = on
+      ? 'cam-btn px-2.5 py-1 rounded-full text-blue-600 bg-blue-50 font-semibold transition'
+      : 'cam-btn px-2 py-1 rounded-full hover:bg-slate-100 transition';
+  });
+}
+
 document.querySelectorAll('.tab-btn').forEach((btn) => {
   btn.onclick = () => {
+    const prevTab = activeTab;
     activeTab = btn.dataset.tab;
     document.querySelectorAll('.tab-btn').forEach((b) => {
       const on = b.dataset.tab === activeTab;
@@ -363,9 +375,17 @@ document.querySelectorAll('.tab-btn').forEach((btn) => {
     ['kit', 'cfd', 'chassis', 'dynamic'].forEach((t) => {
       document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== activeTab);
     });
-    // Auto-tukar panel graf kanan mengikut konteks tab
+    // Auto-tukar panel graf kanan & bingkai kamera mengikut konteks tab
     if (activeTab === 'chassis' || activeTab === 'dynamic') switchChartTab('dyn');
     else switchChartTab('aero');
+
+    if (activeTab === 'dynamic' && prevTab !== 'dynamic') {
+      viewer.setCameraPreset('iso', true);
+      highlightCamBtn('iso');
+    } else if (prevTab === 'dynamic' && activeTab !== 'dynamic') {
+      viewer.setCameraPreset('iso', false);
+      highlightCamBtn('iso');
+    }
     updateAll();
   };
 });
@@ -376,11 +396,8 @@ document.querySelectorAll('.chart-tab-btn').forEach((btn) => {
 
 document.querySelectorAll('.cam-btn').forEach((btn) => {
   btn.onclick = () => {
-    document.querySelectorAll('.cam-btn').forEach((b) => {
-      b.className = 'cam-btn px-2 py-1 rounded-full hover:bg-slate-100 transition';
-    });
-    btn.className = 'cam-btn px-2.5 py-1 rounded-full text-blue-600 bg-blue-50 font-semibold transition';
-    viewer.setCameraPreset(btn.dataset.cam);
+    highlightCamBtn(btn.dataset.cam);
+    viewer.setCameraPreset(btn.dataset.cam, activeTab === 'dynamic');
   };
 });
 
@@ -399,6 +416,7 @@ document.getElementById('chk-section').onchange = (e) => {
 document.getElementById('viz-cp').onchange = (e) => { vizOptions.showCpMap = e.target.checked; updateAll(); };
 document.getElementById('viz-stream').onchange = (e) => { vizOptions.showStreamlines = e.target.checked; updateAll(); };
 document.getElementById('viz-vectors').onchange = (e) => { vizOptions.showVectors = e.target.checked; updateAll(); };
+document.getElementById('viz-ghost').onchange = (e) => { vizOptions.showGhostCar = e.target.checked; updateAll(); };
 
 function bindSlider(id, key, isFloat = false) {
   const el = document.getElementById(id);

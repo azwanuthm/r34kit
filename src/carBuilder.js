@@ -1,4 +1,4 @@
-// Pembina Geometri 3D Parametrik BNR34 GT3 v9 + Visualisasi Dinamik Pemanduan Kontekstual (Gaya aero-ebon)
+// Pembina Geometri 3D Parametrik BNR34 GT3 v11 + Visualisasi Dinamik Pemanduan Kontekstual (Gaya aero-ebon)
 import * as THREE from 'three';
 import { CAR_SPECS, WING_PROFILES } from './presets.js';
 
@@ -119,6 +119,149 @@ function addCalloutWithLeader(parent, anchorPos, labelPos, title, subtitle, acce
   parent.add(sprite);
 }
 
+
+/**
+ * Membina Siluet Hologram "Ghost Car" Minimalis untuk Ramalan Posisi & Sudut Gelincir (β) di Tab 4.
+ * Sengaja dibuat bersih tanpa garisan dalaman/jejari rim supaya tidak berserabut dengan kereta utama.
+ */
+function buildGhostCarSilhouette(p, accentHex, xCoGLocal, clippingPlanes) {
+  const ghostRoot = new THREE.Group();
+  const W = 1.84;
+  const WB = CAR_SPECS.wheelbase_mm / 1000;
+  const xFrontAxle = -WB / 2;
+  const xRearAxle = WB / 2;
+  const wheelRadius = 0.335;
+
+  // Offset dalaman supaya pusat putaran ghostRoot jatuh TEPAT pada CoG kereta!
+  const bodyWrap = new THREE.Group();
+  bodyWrap.position.set(-xCoGLocal, 0, 0);
+  ghostRoot.add(bodyWrap);
+
+  const matHolo = new THREE.MeshStandardMaterial({
+    color: accentHex,
+    emissive: accentHex,
+    emissiveIntensity: 0.35,
+    roughness: 0.35,
+    metalness: 0.1,
+    transparent: true,
+    opacity: 0.28,
+    depthWrite: false,
+    clippingPlanes
+  });
+
+  const matHoloEdge = new THREE.LineBasicMaterial({
+    color: accentHex,
+    transparent: true,
+    opacity: 0.72,
+    clippingPlanes
+  });
+
+  const matHoloWheel = new THREE.MeshBasicMaterial({
+    color: accentHex,
+    transparent: true,
+    opacity: 0.34,
+    depthWrite: false,
+    clippingPlanes
+  });
+
+  // 1. Cangkerang Badan Ringkas BNR34
+  const shellShape = new THREE.Shape();
+  shellShape.moveTo(-2.30, 0.14);
+  shellShape.lineTo(-2.34, 0.44);
+  shellShape.lineTo(-2.22, 0.56);
+  shellShape.lineTo(-1.02, 0.72);
+  shellShape.lineTo(1.56, 0.75);
+  shellShape.lineTo(2.26, 0.76);
+  shellShape.lineTo(2.33, 0.60);
+  shellShape.lineTo(2.30, 0.14);
+  shellShape.closePath();
+
+  const shellW = W - 0.12;
+  const shellGeo = new THREE.ExtrudeGeometry(shellShape, { depth: shellW, bevelEnabled: false });
+  shellGeo.translate(0, 0, -shellW / 2);
+  const shellMesh = new THREE.Mesh(shellGeo, matHolo);
+  shellMesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(shellGeo, 30), matHoloEdge));
+  bodyWrap.add(shellMesh);
+
+  // 2. Siluet Kabin BNR34
+  const cabW = W - 0.46;
+  const cabShape = new THREE.Shape();
+  cabShape.moveTo(-1.02, 0.72);
+  cabShape.lineTo(-0.34, 1.22);
+  cabShape.lineTo(0.60, 1.22);
+  cabShape.lineTo(1.52, 0.75);
+  cabShape.closePath();
+  const cabGeo = new THREE.ExtrudeGeometry(cabShape, { depth: cabW, bevelEnabled: false });
+  cabGeo.translate(0, 0, -cabW / 2);
+  const cabMesh = new THREE.Mesh(cabGeo, matHolo);
+  cabMesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(cabGeo, 30), matHoloEdge));
+  bodyWrap.add(cabMesh);
+
+  // 3. Siluet Sayap Belakang (jika dipasang)
+  if (p.wingEnabled) {
+    const span = p.wingSpan / 1000;
+    const chord = p.wingChord / 1000;
+    const wingH = p.wingHeight / 1000;
+    const wingPlate = new THREE.Mesh(new THREE.BoxGeometry(chord, 0.035, span), matHolo);
+    wingPlate.position.set(2.16, 0.78 + wingH, 0);
+    wingPlate.add(new THREE.LineSegments(new THREE.EdgesGeometry(wingPlate.geometry, 25), matHoloEdge));
+    bodyWrap.add(wingPlate);
+  }
+
+  // 4. Empat Silinder Roda Minimalis
+  const wGeo = new THREE.CylinderGeometry(wheelRadius, wheelRadius, 0.27, 20);
+  [
+    [xFrontAxle, wheelRadius,  W / 2 - 0.16],
+    [xFrontAxle, wheelRadius, -W / 2 + 0.16],
+    [xRearAxle,  wheelRadius,  W / 2 - 0.16],
+    [xRearAxle,  wheelRadius, -W / 2 + 0.16]
+  ].forEach(([wx, wy, wz]) => {
+    const wm = new THREE.Mesh(wGeo, matHoloWheel);
+    wm.rotation.x = Math.PI / 2;
+    wm.position.set(wx, wy, wz);
+    bodyWrap.add(wm);
+  });
+
+  // 5. Titik CoG Hologram di pusat putaran ghostRoot
+  const ghostCogDot = new THREE.Mesh(
+    new THREE.SphereGeometry(0.065, 12, 12),
+    new THREE.MeshBasicMaterial({ color: accentHex })
+  );
+  ghostCogDot.position.set(0, 0.45, 0);
+  ghostRoot.add(ghostCogDot);
+
+  return ghostRoot;
+}
+
+/**
+ * Melukis anak panah melengkung (Yaw/Spin Arc) mengelilingi Ghost Car semasa Oversteer / Spin-Out
+ */
+function buildYawSpinArc(radius, colorHex, intensity) {
+  const grp = new THREE.Group();
+  const arcSpan = Math.PI * (0.45 + 0.45 * intensity); // 80° hingga 160° lengkung putaran
+  const startAng = -0.35; // bermula dari belakang-kanan menuju kiri-hadapan (putaran CCW ke dalam selekoh kiri)
+  const pts = [];
+  const segs = 24;
+  for (let i = 0; i <= segs; i++) {
+    const a = startAng + (i / segs) * arcSpan;
+    // Dalam Three.js, sudut positif dari +X ke -Z ialah CW; dari -X ke +Z (pusing kiri) ialah -cos(a), +sin(a)
+    pts.push(new THREE.Vector3(-Math.cos(a) * radius, 0.88, Math.sin(a) * radius));
+  }
+  const curve = new THREE.CatmullRomCurve3(pts);
+  const tube = new THREE.Mesh(
+    new THREE.TubeGeometry(curve, 24, 0.036, 8, false),
+    new THREE.MeshBasicMaterial({ color: colorHex })
+  );
+  grp.add(tube);
+
+  // Kepala anak panah pada hujung lengkung putaran
+  const pEnd = pts[pts.length - 1];
+  const pPrev = pts[pts.length - 2];
+  const dir = pEnd.clone().sub(pPrev).normalize();
+  grp.add(new THREE.ArrowHelper(dir, pEnd.clone().sub(dir.clone().multiplyScalar(0.25)), 0.55, colorHex, 0.28, 0.18));
+  return grp;
+}
+
 export function buildCarAssembly(aeroResult, vizOptions, clippingPlanes) {
   const p = aeroResult.params;
   const dyn = aeroResult.dynamics4W;
@@ -126,6 +269,7 @@ export function buildCarAssembly(aeroResult, vizOptions, clippingPlanes) {
   const isChassisTab = vizOptions.activeTab === 'chassis';
   const isWindTunnelTab = vizOptions.activeTab === 'kit' || vizOptions.activeTab === 'cfd';
   const showLabels = vizOptions.showLabels !== false;
+  const showGhostCar = vizOptions.showGhostCar !== false;
 
   const root = new THREE.Group();
   root.name = 'GTR_R34_GT3_Assembly';
@@ -715,61 +859,114 @@ export function buildCarAssembly(aeroResult, vizOptions, clippingPlanes) {
     ));
 
     if (isDynamicTab) {
-      // --- MOD TAB 4 DINAMIK (GAYA aero-ebon: LALUAN LENGKUNG + DAYA MEMUSAT + VEKTOR BREK/AWD) ---
+      // --- MOD TAB 4 DINAMIK v11: LALUAN BERPANGKAL PADA CoG + SUDUT GELINCIR (β) + HOLOGRAM GHOST CAR ---
+      // Garis plumb menegak dari sfera emas CoG terus ke pangkal laluan di atas jalan
+      const cogPlumb = new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints([
+          new THREE.Vector3(xCoG, hMid + 1.36, 0),
+          new THREE.Vector3(xCoG, 0.03, 0)
+        ]),
+        new THREE.LineDashedMaterial({ color: 0xF59E0B, dashSize: 0.12, gapSize: 0.08 })
+      );
+      cogPlumb.computeLineDistances();
+      vecGroup.add(cogPlumb);
+
+      const sMax = 6.2;   // Panjang lengkung CoG di hadapan kereta utama
+      const sGhost = 5.4; // Jarak ramalan Ghost Car (sifar pertindihan dengan muncung kereta utama!)
+
       if (dyn.ayG > 0.05) {
-        // 1. Garis Laluan Sasaran (putus-putus kelabu) & Laluan Sebenar (lengkung oren/hijau/merah)
-        const baseCurv = 0.085 + Math.min(0.14, dyn.ayG * 0.075);
-        // pathDeviation > 0 (Understeer) = lengkung sebenar lebih rata (melebar ke -Z)
-        // pathDeviation < 0 (Oversteer)  = lengkung sebenar lebih tajam ke +Z
-        const actualCurv = Math.max(0.02, baseCurv * (1 - dyn.pathDeviation * 0.42));
+        // 1. Garis Laluan Sasaran Kelabu (bermula tepat di xCoG) vs Laluan Sebenar CoG (mengikut cogCurvatureScale!)
+        // Dalam regim spin_out, cogCurvatureScale < 1.0 supaya CoG meluncur tangen KELUAR (jujur secara fizik!)
+        const baseCurv = 0.055 + Math.min(0.085, dyn.ayG * 0.048);
+        const actualCurv = Math.max(0.012, baseCurv * dyn.cogCurvatureScale);
 
         const targetPts = [];
         const actualPts = [];
-        for (let i = 0; i <= 28; i++) {
-          const s = (i / 28) * 4.6; // jarak ke hadapan (-X) dari pusat kereta
-          const xPos = -1.1 - s;
-          targetPts.push(new THREE.Vector3(xPos, 0.025, baseCurv * s * s));
-          actualPts.push(new THREE.Vector3(xPos, 0.04, actualCurv * s * s));
+        for (let i = 0; i <= 32; i++) {
+          const s = (i / 32) * sMax;
+          const xPos = xCoG - s;
+          targetPts.push(new THREE.Vector3(xPos, 0.026, baseCurv * s * s));
+          actualPts.push(new THREE.Vector3(xPos, 0.042, actualCurv * s * s));
         }
 
         const targetLine = new THREE.Line(
           new THREE.BufferGeometry().setFromPoints(targetPts),
-          new THREE.LineDashedMaterial({ color: 0x64748B, dashSize: 0.22, gapSize: 0.14 })
+          new THREE.LineDashedMaterial({ color: 0x64748B, dashSize: 0.24, gapSize: 0.15 })
         );
         targetLine.computeLineDistances();
         vecGroup.add(targetLine);
 
-        const actualCol = dyn.criticalWheel.saturated || dyn.pathDeviation < -0.35
+        const actualCol = dyn.regime === 'spin_out'
           ? 0xEF4444
-          : dyn.pathDeviation > 0.35
+          : (dyn.regime === 'understeer_plow' || dyn.regime === 'understeer' || dyn.regime === 'mild_oversteer')
           ? 0xF59E0B
           : 0x10B981;
 
-        // Paip 3D nipis untuk laluan sebenar supaya sangat jelas (macam garis oren aero-ebon)
         const actualCurve = new THREE.CatmullRomCurve3(actualPts);
-        const tubeGeo = new THREE.TubeGeometry(actualCurve, 32, 0.042, 8, false);
+        const tubeGeo = new THREE.TubeGeometry(actualCurve, 36, 0.045, 8, false);
         vecGroup.add(new THREE.Mesh(tubeGeo, new THREE.MeshBasicMaterial({ color: actualCol })));
 
-        // Kepala anak panah di hujung laluan sebenar
+        // Anak panah vektor halaju CoG pada hujung laluan sebenar
         const endPt = actualPts[actualPts.length - 1];
         const prevEnd = actualPts[actualPts.length - 2];
         const tanDir = endPt.clone().sub(prevEnd).normalize();
-        vecGroup.add(new THREE.ArrowHelper(tanDir, endPt.clone().sub(tanDir.clone().multiplyScalar(0.3)), 0.55, actualCol, 0.28, 0.18));
+        vecGroup.add(new THREE.ArrowHelper(tanDir, endPt.clone().sub(tanDir.clone().multiplyScalar(0.35)), 0.72, actualCol, 0.30, 0.19));
 
-        // 2. Anak Panah Daya Memusat (F_c menunjuk ke pusat selekoh +Z)
-        const lenFc = Math.max(0.7, Math.min(2.2, dyn.ayG * 1.15));
-        vecGroup.add(new THREE.ArrowHelper(new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 0.85, 0.2), lenFc, 0x0284C7, 0.24, 0.14));
+        // 2. Anak Panah Daya Memusat (F_c menunjuk ke pusat selekoh +Z dari CoG)
+        const lenFc = Math.max(0.7, Math.min(2.1, dyn.ayG * 1.1));
+        vecGroup.add(new THREE.ArrowHelper(new THREE.Vector3(0, 0, 1), new THREE.Vector3(xCoG, 0.85, 0.2), lenFc, 0x0284C7, 0.24, 0.14));
 
-        // Jika Oversteer, lukis anak panah amaran hanyutan ekor ke arah luar (-Z)
-        if (dyn.pathDeviation < -0.35) {
-          vecGroup.add(new THREE.ArrowHelper(new THREE.Vector3(0, 0, -1), new THREE.Vector3(xRearAxle, 0.55, -0.5), 1.15, 0xEF4444, 0.24, 0.14));
+        // 3. SILUET HOLOGRAM "GHOST CAR" (Boleh ditogol di bar atas!)
+        // CoG Ghost Car diletakkan tepat pada laluan CoG di sGhost; orientasinya = tangentYaw + Sudut Gelincir Badan (β)
+        const gx = xCoG - sGhost;
+        const gz = actualCurv * sGhost * sGhost;
+        const tangentYaw = Math.atan2(2 * actualCurv * sGhost, 1.0); // positif = pusing ke kiri (+Z)
+        const betaRad = (dyn.bodySlipAngleDeg * Math.PI) / 180;
+        const ghostYaw = tangentYaw + betaRad;
+
+        if (showGhostCar) {
+          const ghostCar = buildGhostCarSilhouette(p, actualCol, xCoG, clippingPlanes);
+          ghostCar.position.set(gx, 0.0, gz);
+          ghostCar.rotation.y = ghostYaw;
+          vecGroup.add(ghostCar);
+
+          // Jika |β| >= 4°, lukis garis haluan muncung (heading) vs vektor halaju CoG supaya sudut β jelas!
+          if (Math.abs(dyn.bodySlipAngleDeg) >= 4.0) {
+            const headDir = new THREE.Vector3(-Math.cos(ghostYaw), 0, Math.sin(ghostYaw));
+            const velDir = new THREE.Vector3(-Math.cos(tangentYaw), 0, Math.sin(tangentYaw));
+            // Vektor halaju CoG (Sian cerah) keluar dari CoG Ghost Car
+            vecGroup.add(new THREE.ArrowHelper(velDir, new THREE.Vector3(gx, 0.48, gz), 2.55, 0x06B6D4, 0.26, 0.15));
+            // Garis arah muncung (Heading) Ghost Car
+            const headLine = new THREE.Line(
+              new THREE.BufferGeometry().setFromPoints([
+                new THREE.Vector3(gx, 0.48, gz),
+                new THREE.Vector3(gx + headDir.x * 2.85, 0.48, gz + headDir.z * 2.85)
+              ]),
+              new THREE.LineDashedMaterial({ color: actualCol, dashSize: 0.16, gapSize: 0.10 })
+            );
+            headLine.computeLineDistances();
+            vecGroup.add(headLine);
+          }
+
+          // Anak Panah Putaran Yaw / Spin mengelilingi Ghost Car semasa Oversteer / Spin-Out!
+          if (dyn.yawSpinRateCue > 0.15) {
+            const spinArc = buildYawSpinArc(1.55, dyn.isSpinOut ? 0xEF4444 : 0xF59E0B, dyn.yawSpinRateCue);
+            spinArc.position.set(gx, 0.0, gz);
+            vecGroup.add(spinArc);
+          }
         }
       } else {
-        // Lurus Laju: Laluan lurus ke hadapan (-X)
-        const straightPts = [new THREE.Vector3(-2.4, 0.04, 0), new THREE.Vector3(-5.8, 0.04, 0)];
-        const tubeGeo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(straightPts), 12, 0.04, 8, false);
+        // Lurus Puncak: Laluan lurus dari CoG ke hadapan (-X) + Ghost Car lurus
+        const straightPts = [new THREE.Vector3(xCoG, 0.04, 0), new THREE.Vector3(xCoG - sMax, 0.04, 0)];
+        const tubeGeo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(straightPts), 12, 0.042, 8, false);
         vecGroup.add(new THREE.Mesh(tubeGeo, new THREE.MeshBasicMaterial({ color: 0x2563EB })));
-        vecGroup.add(new THREE.ArrowHelper(new THREE.Vector3(-1, 0, 0), new THREE.Vector3(-5.6, 0.04, 0), 0.5, 0x2563EB, 0.28, 0.18));
+        vecGroup.add(new THREE.ArrowHelper(new THREE.Vector3(-1, 0, 0), new THREE.Vector3(xCoG - sMax + 0.2, 0.04, 0), 0.65, 0x2563EB, 0.28, 0.18));
+
+        if (showGhostCar) {
+          const ghostCar = buildGhostCarSilhouette(p, 0x2563EB, xCoG, clippingPlanes);
+          ghostCar.position.set(xCoG - sGhost, 0.0, 0);
+          vecGroup.add(ghostCar);
+        }
       }
 
       // Vektor Brek (Mengikut Brake Bias Depan vs Belakang) atau Pecutan ATTESA AWD (Depan vs Belakang)
@@ -815,22 +1012,33 @@ export function buildCarAssembly(aeroResult, vizOptions, clippingPlanes) {
   // --- LABEL 3D TERAPUNG (KONTEKSTUAL MENGIKUT TAB!) ---
   if (showLabels) {
     if (isDynamicTab) {
-      // HANYA 3 LABEL FOKUS PEMANDUAN DI TAB 4 (TIADA LABEL KOMPONEN YANG MENGELIRUKAN)
-      const pathHex = dyn.criticalWheel.saturated || dyn.pathDeviation < -0.35 ? '#EF4444' : dyn.pathDeviation > 0.35 ? '#F59E0B' : '#10B981';
+      // 3 LABEL FOKUS PEMANDUAN TAB 4 — DISUSUN KEMAS UNTUK KAMERA CHASE-ISO & ATAS
+      const pathHex = dyn.regime === 'spin_out'
+        ? '#EF4444'
+        : (dyn.regime === 'understeer_plow' || dyn.regime === 'understeer' || dyn.regime === 'mild_oversteer')
+        ? '#F59E0B'
+        : dyn.ayG <= 0.05
+        ? '#2563EB'
+        : '#10B981';
       const rText = Number.isFinite(dyn.turnRadius_m) ? `R=${Math.round(dyn.turnRadius_m)}m` : 'LURUS';
+      const baseCurvLbl = 0.055 + Math.min(0.085, dyn.ayG * 0.048);
+      const actCurvLbl = Math.max(0.012, baseCurvLbl * dyn.cogCurvatureScale);
+      const gxLbl = xCoG - 5.4;
+      const gzLbl = dyn.ayG > 0.05 ? actCurvLbl * 5.4 * 5.4 : 0;
+
       addCalloutWithLeader(
         vecGroup,
-        new THREE.Vector3(-3.3, 0.12, dyn.ayG > 0.05 ? 0.45 : 0),
-        new THREE.Vector3(-4.15, 0.95, 1.65),
-        `LALUAN: ${dyn.handlingState.toUpperCase()}`,
-        `${rText} · K_us ${aeroResult.kusCurrent >= 0 ? '+' : ''}${aeroResult.kusCurrent.toFixed(2)} °/g`,
+        new THREE.Vector3(gxLbl, 1.15, gzLbl),
+        new THREE.Vector3(gxLbl, 2.25, gzLbl + (dyn.ayG > 0.05 ? 0.65 : 0)),
+        `RAMALAN: ${dyn.handlingState.toUpperCase()}`,
+        `${rText} · β ${dyn.bodySlipAngleDeg >= 0 ? '+' : ''}${dyn.bodySlipAngleDeg.toFixed(1)}° · K_us ${aeroResult.kusCurrent >= 0 ? '+' : ''}${aeroResult.kusCurrent.toFixed(2)}`,
         pathHex
       );
 
       addCalloutWithLeader(
         vecGroup,
-        new THREE.Vector3(0, hMid + 1.38, 0),
-        new THREE.Vector3(0.1, hMid + 2.05, 0),
+        new THREE.Vector3(xCoG, hMid + 1.38, 0),
+        new THREE.Vector3(xCoG + 0.6, hMid + 2.15, 0.8),
         dyn.ayG > 0.05 ? `DAYA MEMUSAT (${dyn.ayG.toFixed(2)}G)` : `KELAJUAN LURUS (${p.speedKmh} KM/J)`,
         dyn.ayG > 0.05
           ? `Roll ${dyn.rollAngleDeg.toFixed(1)}° · LLTD ${aeroResult.lltdFrontPct.toFixed(0)}% F`
@@ -841,11 +1049,12 @@ export function buildCarAssembly(aeroResult, vizOptions, clippingPlanes) {
       const cw = dyn.criticalWheel;
       const cwDef = wheelDefs.find((d) => d.id === cw.id) || wheelDefs[1];
       const cwHex = cw.saturated ? '#EF4444' : cw.util >= 0.80 ? '#F59E0B' : '#10B981';
+      const cwStatus = cw.util >= 1.35 ? 'KUNCI!' : cw.saturated ? 'TEPU!' : 'CENGKAM';
       addCalloutWithLeader(
         vecGroup,
         new THREE.Vector3(cwDef.x, 0.35, cwDef.z),
-        new THREE.Vector3(cwDef.x + 1.25, 1.35, cwDef.z < 0 ? -1.45 : 1.45),
-        `TAYAR KRITIKAL: ${cw.id} (${cw.saturated ? 'TEPU!' : 'CENGKAM'})`,
+        new THREE.Vector3(cwDef.x + 1.1, 1.25, cwDef.z < 0 ? -1.85 : 1.85),
+        `TAYAR KRITIKAL: ${cw.id} (${cwStatus})`,
         `${Math.round(cw.util * 100)}% Had · Fz ${(cw.Fz / 1000).toFixed(1)} kN`,
         cwHex
       );

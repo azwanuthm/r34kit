@@ -155,7 +155,7 @@ export function renderFrictionCirclesSVG(dynamics4W) {
       <line x1="${cx}" y1="${cy}" x2="${vx.toFixed(1)}" y2="${vy.toFixed(1)}" stroke="${col}" stroke-width="2.2" stroke-linecap="round"/>
       <circle cx="${vx.toFixed(1)}" cy="${vy.toFixed(1)}" r="2.6" fill="${col}"/>
       <text x="${cx}" y="${(cy - r - 5).toFixed(1)}" text-anchor="middle" font-size="7.6" font-weight="700" fill="#334155">${w.id} · ${(w.Fz / 1000).toFixed(1)}kN</text>
-      <text x="${cx}" y="${(cy + r + 10).toFixed(1)}" text-anchor="middle" font-size="7.6" font-weight="700" fill="${col}">${Math.round(w.util * 100)}%${w.saturated ? ' TEPU!' : ''}</text>
+      <text x="${cx}" y="${(cy + r + 10).toFixed(1)}" text-anchor="middle" font-size="7.6" font-weight="700" fill="${col}">${Math.round(w.util * 100)}%${w.util >= 1.35 ? ' KUNCI!' : w.saturated ? ' TEPU!' : ''}</text>
     `;
   };
 
