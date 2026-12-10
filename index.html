@@ -295,9 +295,10 @@
           </div>
           <div class="flex items-center justify-between gap-2 pt-0.5">
             <span class="text-xs text-slate-600">Permukaan Litar</span>
-            <div class="grid grid-cols-2 gap-1.5 w-44 text-[11px] font-semibold">
-              <button data-surface="smooth" class="surface-btn py-1 rounded-lg border border-slate-200">Litar Licin</button>
+            <div class="grid grid-cols-3 gap-1 w-48 text-[10.5px] font-semibold">
+              <button data-surface="smooth" class="surface-btn py-1 rounded-lg border border-slate-200">Licin</button>
               <button data-surface="bumpy" class="surface-btn py-1 rounded-lg border border-blue-600 bg-blue-600 text-white">Beralun</button>
+              <button data-surface="wet" class="surface-btn py-1 rounded-lg border border-slate-200" title="Geseran tayar merosot 35% (μ × 0.65)">Basah</button>
             </div>
           </div>
         </div>
@@ -338,6 +339,11 @@
             <input id="inp-brakeBias" type="range" min="50" max="68" step="0.5" class="studio-slider" />
           </div>
           <div>
+            <button id="btn-abs" class="w-full py-1.5 px-2.5 rounded-xl border border-slate-200 bg-slate-50 text-[11px] font-semibold text-slate-700 hover:bg-sky-50 transition">
+              Motorsport ABS: OFF (Mekanikal Tulen)
+            </button>
+          </div>
+          <div>
             <div class="flex justify-between text-xs mb-1">
               <span class="text-slate-600">ATTESA AWD (Depan:Blkg)</span>
               <span id="val-awdSplit" class="font-mono font-semibold text-indigo-600">30:70 AWD</span>
@@ -347,13 +353,14 @@
         </div>
       </div>
 
-      <!-- ==================== TAB 4: DINAMIK (MANUVER BERPANDU — BERSIH GAYA AERO-EBON) ==================== -->
+      <!-- ==================== TAB 4: DINAMIK (6 SENARIO PARADOKS + CABARAN MINI) ==================== -->
       <div id="tab-dynamic" class="hidden space-y-3.5">
-        <!-- 1. Senario Manuver Berpandu -->
+        <!-- 1. 6 Senario Manuver & Paradoks Fizik -->
         <div>
-          <div class="text-[11px] font-bold text-slate-700 uppercase tracking-wide mb-2">1. Senario Manuver Berpandu</div>
+          <div class="text-[11px] font-bold text-slate-700 uppercase tracking-wide mb-2">1. Senario Manuver &amp; Paradoks Fizik</div>
           <div id="scenario-grid" class="grid grid-cols-2 gap-1.5"></div>
           <div id="scenario-desc" class="mt-2 p-2.5 rounded-xl bg-blue-50/70 border border-blue-100 text-[11px] text-slate-700 leading-relaxed"></div>
+          <div id="scenario-challenge" class="mt-1.5 p-2.5 rounded-xl bg-indigo-50/85 border border-indigo-200 text-[10.8px] text-indigo-900 leading-snug"></div>
         </div>
 
         <!-- 2. Hanya 2 Kawalan Manuver Utama (Kontekstual!) -->
@@ -375,46 +382,7 @@
           </div>
         </div>
 
-        <!-- 3. Kad Gelap Pecahan Daya & Dinamik (Gaya aero-ebon!) -->
-        <div class="p-3 rounded-xl bg-slate-900 text-slate-100 space-y-1.5 text-[11px]">
-          <div class="flex items-center justify-between pb-1.5 mb-1 border-b border-slate-800">
-            <div class="flex items-center gap-1.5">
-              <span class="font-bold text-white">Pecahan Daya &amp; Dinamik</span>
-              <span id="trail-brake-pill" class="hidden px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 text-[9px] font-mono font-semibold">Sisi 0.65G</span>
-            </div>
-            <span id="dyn-badge" class="px-2 py-0.5 rounded-full text-[9.5px] font-bold bg-emerald-500/20 text-emerald-300">STABIL</span>
-          </div>
-          <div class="flex justify-between">
-            <span class="text-slate-400">Laluan &amp; Jejari (R)</span>
-            <span id="d-radius" class="font-mono font-semibold text-sky-300">R = 252 m</span>
-          </div>
-          <div class="flex justify-between">
-            <span class="text-slate-400">Daya Memusat / Olengan</span>
-            <span id="d-centrip" class="font-mono font-semibold text-white">15.8 kN · 0.9°</span>
-          </div>
-          <div class="flex justify-between">
-            <span class="text-slate-400">Aero Bal vs LLTD (ARB)</span>
-            <span id="d-bal" class="font-mono font-semibold text-amber-300">47.1% F · 56.7%</span>
-          </div>
-          <div class="flex justify-between">
-            <span class="text-slate-400">Gradien K<sub>us</sub> / Gelincir (&beta;)</span>
-            <span id="d-kus" class="font-mono font-semibold text-emerald-300">+0.34 °/g · β +1.5°</span>
-          </div>
-          <div class="flex justify-between">
-            <span class="text-slate-400">Tayar Kritikal (MF 5.2)</span>
-            <span id="d-tire" class="font-mono font-semibold text-cyan-300">FR: 68% (5.1 kN)</span>
-          </div>
-          <div class="flex justify-between">
-            <span class="text-slate-400">Segi Tiga Aliran (&psi;<sub>f</sub> / &psi;<sub>r</sub>)</span>
-            <span id="d-yaw" class="font-mono font-semibold text-sky-300">+2.4° / +3.4°</span>
-          </div>
-          <div class="flex justify-between">
-            <span class="text-slate-400">h<sub>f</sub> / h<sub>r</sub> Dinamik</span>
-            <span id="d-rh" class="font-mono font-semibold text-slate-200">56 / 72 mm</span>
-          </div>
-        </div>
-
-        <!-- 4. Kotak Naratif Sebab-Akibat (Menerangkan Hubungan 5 Bidang) -->
+        <!-- 3. Kotak Naratif Sebab-Akibat (Menerangkan Hubungan 5 Bidang) -->
         <div id="narrative-box" class="p-3 rounded-xl bg-emerald-50/90 border border-emerald-200 text-[11px] text-emerald-900 leading-relaxed"></div>
       </div>
 
@@ -423,75 +391,110 @@
     </div>
   </aside>
 
-  <!-- PANEL ANALISIS KANAN ATAS (2 MOD GRAF BERSIH) -->
-  <aside class="fixed top-3 right-3 w-[315px] z-20 bg-white/92 backdrop-blur-md rounded-2xl border border-slate-200/90 shadow-lg p-3 space-y-2">
-    <div class="flex items-center justify-between gap-1.5">
-      <div class="grid grid-cols-2 gap-1 p-0.5 bg-slate-100 rounded-lg text-[10.5px] font-bold flex-1">
-        <button data-charttab="aero" class="chart-tab-btn py-1 rounded-md bg-white text-blue-600 shadow-sm transition">Aero &amp; Trade-Off</button>
-        <button data-charttab="dyn" class="chart-tab-btn py-1 rounded-md text-slate-600 hover:text-slate-900 transition">K<sub>us</sub> &amp; 4 Tayar</button>
+  <!-- LAJUR TELEMETRI KANAN BERSEPADU (BEBAS PERTINDIHAN — SENTIASA AKTIF DI SEMUA TAB) -->
+  <aside class="fixed top-3 right-3 bottom-3 w-[318px] z-20 flex flex-col gap-2 overflow-y-auto studio-scroll">
+    <!-- 1. PANEL ANALISIS GRAF 2D (ATAS) -->
+    <div class="bg-white/92 backdrop-blur-md rounded-2xl border border-slate-200/90 shadow-lg p-2.5 space-y-1.5 shrink-0">
+      <div class="flex items-center justify-between gap-1.5">
+        <div class="grid grid-cols-2 gap-1 p-0.5 bg-slate-100 rounded-lg text-[10.5px] font-bold flex-1">
+          <button data-charttab="aero" class="chart-tab-btn py-1 rounded-md bg-white text-blue-600 shadow-sm transition">Aero &amp; Trade-Off</button>
+          <button data-charttab="dyn" class="chart-tab-btn py-1 rounded-md text-slate-600 hover:text-slate-900 transition">K<sub>us</sub> &amp; 4 Tayar</button>
+        </div>
+        <button id="btn-lock-ref" class="px-2 py-1 rounded-lg bg-purple-600 hover:bg-purple-700 text-white text-[10px] font-semibold transition shrink-0">
+          Kunci (A)
+        </button>
       </div>
-      <button id="btn-lock-ref" class="px-2 py-1 rounded-lg bg-purple-600 hover:bg-purple-700 text-white text-[10px] font-semibold transition shrink-0">
-        Kunci (A)
-      </button>
+
+      <div id="chart-pane-aero" class="space-y-1.5">
+        <div>
+          <div class="text-[10.2px] font-semibold text-slate-500 mb-0.5">1. Profil Tekanan Bawah Lantai (C<sub>p</sub>)</div>
+          <div id="chart-cp" class="bg-slate-50/80 rounded-xl border border-slate-100 p-1"></div>
+        </div>
+        <div>
+          <div class="text-[10.2px] font-semibold text-slate-500 mb-0.5">2. Lengkung Trade-Off (V<sub>max</sub> vs Selekoh Laju)</div>
+          <div id="chart-tradeoff" class="bg-slate-50/80 rounded-xl border border-slate-100 p-1"></div>
+        </div>
+      </div>
+
+      <div id="chart-pane-dyn" class="hidden space-y-1.5">
+        <div>
+          <div class="text-[10.2px] font-semibold text-slate-500 mb-0.5">1. Gradien Bawah-Kemudi K<sub>us</sub>(V) (60–300 km/j)</div>
+          <div id="chart-kus" class="bg-slate-50/80 rounded-xl border border-slate-100 p-1"></div>
+        </div>
+        <div>
+          <div class="text-[10.2px] font-semibold text-slate-500 mb-0.5">2. Bulatan Cengkaman 4 Tayar (Pacejka MF 5.2)</div>
+          <div id="chart-friction" class="bg-slate-50/80 rounded-xl border border-slate-100 p-1"></div>
+        </div>
+      </div>
     </div>
 
-    <div id="chart-pane-aero" class="space-y-2">
-      <div>
-        <div class="text-[10.5px] font-semibold text-slate-500 mb-0.5">1. Profil Tekanan Bawah Lantai (C<sub>p</sub>)</div>
-        <div id="chart-cp" class="bg-slate-50/80 rounded-xl border border-slate-100 p-1"></div>
+    <!-- 2. KAD PECAHAN DAYA & DINAMIK (TENGAH — SENTIASA DIPAPARKAN DI ATAS METRIK AERO!) -->
+    <div class="bg-slate-900/95 backdrop-blur-md text-slate-100 rounded-2xl border border-slate-800 shadow-lg p-3 space-y-1.5 text-[11px] shrink-0">
+      <div class="flex items-center justify-between pb-1.5 mb-0.5 border-b border-slate-800">
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <span class="font-bold text-white text-[11.5px]">Pecahan Daya &amp; Dinamik</span>
+          <span id="trail-brake-pill" class="hidden px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 text-[9px] font-mono font-semibold">Sisi 0.65G</span>
+          <span id="abs-active-pill" class="hidden px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-300 text-[9px] font-mono font-semibold">ABS ON</span>
+        </div>
+        <span id="dyn-badge" class="px-2 py-0.5 rounded-full text-[9.5px] font-bold bg-emerald-500/20 text-emerald-300 shrink-0">SEIMBANG</span>
       </div>
-      <div>
-        <div class="text-[10.5px] font-semibold text-slate-500 mb-0.5">2. Lengkung Trade-Off (V<sub>max</sub> vs Selekoh Laju)</div>
-        <div id="chart-tradeoff" class="bg-slate-50/80 rounded-xl border border-slate-100 p-1"></div>
+      <div class="flex justify-between gap-2">
+        <span class="text-slate-400">Laluan &amp; Jejari (R)</span>
+        <span id="d-radius" class="font-mono font-semibold text-sky-300 text-right">R = 252 m</span>
+      </div>
+      <div class="flex justify-between gap-2">
+        <span class="text-slate-400">Daya Memusat / Olengan</span>
+        <span id="d-centrip" class="font-mono font-semibold text-white text-right">15.8 kN · Roll 0.9°</span>
+      </div>
+      <div class="flex justify-between gap-2">
+        <span class="text-slate-400">Gelincir (&beta;) &amp; Stereng (&delta;)</span>
+        <span id="d-beta" class="font-mono font-semibold text-emerald-300 text-right">β +2.3° · δ 1.2°</span>
+      </div>
+      <div class="flex justify-between gap-2">
+        <span class="text-slate-400">Segi Tiga Aliran (&psi;<sub>f</sub> / &psi;<sub>r</sub>)</span>
+        <span id="d-yaw" class="font-mono font-semibold text-sky-300 text-right">+2.4° / +3.4°</span>
+      </div>
+      <div class="flex justify-between gap-2">
+        <span class="text-slate-400">Tayar Kritikal (MF 5.2)</span>
+        <span id="d-tire" class="font-mono font-semibold text-cyan-300 text-right">FR: 68% (5.1 kN)</span>
       </div>
     </div>
 
-    <div id="chart-pane-dyn" class="hidden space-y-2">
-      <div>
-        <div class="text-[10.5px] font-semibold text-slate-500 mb-0.5">1. Gradien Bawah-Kemudi K<sub>us</sub>(V) (60–300 km/j)</div>
-        <div id="chart-kus" class="bg-slate-50/80 rounded-xl border border-slate-100 p-1"></div>
+    <!-- 3. KAD METRIK AERO & DINAMIK BNR34 (BAWAH) -->
+    <div class="bg-slate-900/95 backdrop-blur-md text-slate-100 rounded-2xl border border-slate-800 shadow-xl p-3 shrink-0">
+      <div class="flex items-center justify-between pb-1.5 mb-1.5 border-b border-slate-800">
+        <span class="text-[11.5px] font-bold tracking-tight text-white">Metrik Aero &amp; Dinamik BNR34</span>
+        <span id="badge-metric-status" class="px-2 py-0.5 rounded-full text-[9.5px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">LANCAR</span>
       </div>
-      <div>
-        <div class="text-[10.5px] font-semibold text-slate-500 mb-0.5">2. Bulatan Cengkaman 4 Tayar (Pacejka MF 5.2)</div>
-        <div id="chart-friction" class="bg-slate-50/80 rounded-xl border border-slate-100 p-1"></div>
-      </div>
-    </div>
-  </aside>
-
-  <!-- KAD METRIK GELAP (KANAN BAWAH) -->
-  <aside class="fixed bottom-3 right-3 w-[315px] z-20 bg-slate-900/95 backdrop-blur-md text-slate-100 rounded-2xl border border-slate-800 shadow-xl p-3.5">
-    <div class="flex items-center justify-between pb-2 mb-2 border-b border-slate-800">
-      <span class="text-xs font-bold tracking-tight text-white">Metrik Aero &amp; Dinamik BNR34</span>
-      <span id="badge-metric-status" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">LANCAR</span>
-    </div>
-    <div class="space-y-1.5 text-[11.5px]">
-      <div class="flex justify-between">
-        <span class="text-slate-400">Downforce (Lantai:Atas)</span>
-        <span id="m-df" class="font-mono font-semibold text-sky-300">3768 N · 72:28</span>
-      </div>
-      <div class="flex justify-between">
-        <span class="text-slate-400">Drag / L/D</span>
-        <span id="m-drag" class="font-mono font-semibold text-rose-300">1380 N · 2.73</span>
-      </div>
-      <div class="flex justify-between">
-        <span class="text-slate-400">Aero Bal / LLTD (ARB)</span>
-        <span id="m-bal" class="font-mono font-semibold text-amber-300">47.1% F · 56.7%</span>
-      </div>
-      <div class="flex justify-between">
-        <span class="text-slate-400">K<sub>us</sub> / V<sub>cross</sub></span>
-        <span id="m-kus" class="font-mono font-semibold text-emerald-300">+0.34 °/g · Stabil</span>
-      </div>
-      <div class="flex justify-between">
-        <span class="text-slate-400">h<sub>f</sub>/h<sub>r</sub> (h<sub>f,brek</sub>) · f<sub>n</sub></span>
-        <span id="m-rh" class="font-mono font-semibold text-slate-200">56/72 (42) · 3.1Hz</span>
-      </div>
-      <div class="flex justify-between pt-1.5 mt-1 border-t border-slate-800">
-        <span class="text-slate-400">Selekoh (80 / 200 km/j)</span>
-        <span id="m-corner" class="font-mono font-semibold text-cyan-300">1.41 G · 1.85 G</span>
-      </div>
-      <div class="flex justify-between">
-        <span class="text-slate-400">V<sub>max</sub> / Brek (200→80)</span>
-        <span id="m-perf" class="font-mono font-semibold text-white">324 km/j · 73.2 m</span>
+      <div class="space-y-1 text-[11px]">
+        <div class="flex justify-between gap-2">
+          <span class="text-slate-400">Downforce (Lantai:Atas)</span>
+          <span id="m-df" class="font-mono font-semibold text-sky-300">3768 N · 72:28</span>
+        </div>
+        <div class="flex justify-between gap-2">
+          <span class="text-slate-400">Drag / L/D</span>
+          <span id="m-drag" class="font-mono font-semibold text-rose-300">1380 N · 2.73</span>
+        </div>
+        <div class="flex justify-between gap-2">
+          <span class="text-slate-400">Aero Bal / LLTD (ARB)</span>
+          <span id="m-bal" class="font-mono font-semibold text-amber-300">47.1% F · 56.7%</span>
+        </div>
+        <div class="flex justify-between gap-2">
+          <span class="text-slate-400">K<sub>us</sub> / V<sub>cross</sub></span>
+          <span id="m-kus" class="font-mono font-semibold text-emerald-300">+0.34 °/g · Stabil</span>
+        </div>
+        <div class="flex justify-between gap-2">
+          <span class="text-slate-400">h<sub>f</sub>/h<sub>r</sub> (h<sub>f,brek</sub>) · f<sub>n</sub></span>
+          <span id="m-rh" class="font-mono font-semibold text-slate-200">56/72 (42) · 3.1Hz</span>
+        </div>
+        <div class="flex justify-between gap-2 pt-1 mt-1 border-t border-slate-800">
+          <span class="text-slate-400">Selekoh (80 / 200 km/j)</span>
+          <span id="m-corner" class="font-mono font-semibold text-cyan-300">1.41 G · 1.85 G</span>
+        </div>
+        <div class="flex justify-between gap-2">
+          <span class="text-slate-400">V<sub>max</sub> / Brek (200→80)</span>
+          <span id="m-perf" class="font-mono font-semibold text-white">324 km/j · 73.2 m</span>
+        </div>
       </div>
     </div>
   </aside>

@@ -1,4 +1,4 @@
-// Pembina Geometri 3D Parametrik BNR34 GT3 v13 + Visualisasi Dinamik Pemanduan Kontekstual (Gaya aero-ebon)
+// Pembina Geometri 3D Parametrik BNR34 GT3 v14 + Visualisasi Dinamik Pemanduan Kontekstual (Gaya aero-ebon)
 import * as THREE from 'three';
 import { CAR_SPECS, WING_PROFILES } from './presets.js';
 
@@ -284,6 +284,24 @@ export function buildCarAssembly(aeroResult, vizOptions, clippingPlanes) {
 
   const root = new THREE.Group();
   root.name = 'GTR_R34_GT3_Assembly';
+
+  // Petunjuk visual permukaan litar basah (kilauan biru-kelabu lutsinar di atas asfalt)
+  if (p.trackSurface === 'wet') {
+    const wetSheen = new THREE.Mesh(
+      new THREE.PlaneGeometry(24, 16),
+      new THREE.MeshStandardMaterial({
+        color: 0x0EA5E9,
+        roughness: 0.14,
+        metalness: 0.25,
+        transparent: true,
+        opacity: 0.10,
+        depthWrite: false
+      })
+    );
+    wetSheen.rotation.x = -Math.PI / 2;
+    wetSheen.position.set(-2.0, 0.004, 0);
+    root.add(wetSheen);
+  }
 
   const W = 1.84;
   const WB = CAR_SPECS.wheelbase_mm / 1000; // 2.665 m
@@ -988,14 +1006,19 @@ export function buildCarAssembly(aeroResult, vizOptions, clippingPlanes) {
           }
         }
       } else {
-        // Lurus Puncak: Laluan lurus dari CoG ke hadapan (-X) + Ghost Car lurus
+        // Lurus Puncak / Brek Hujung Lurus: Laluan lurus dari CoG ke hadapan (-X) + Ghost Car lurus
+        const straightCol = (aeroResult.components.splitter.choked || dyn.criticalWheel.saturated)
+          ? 0xEF4444
+          : dyn.axG < -0.15
+          ? 0xF59E0B
+          : 0x2563EB;
         const straightPts = [new THREE.Vector3(xCoG, 0.04, 0), new THREE.Vector3(xCoG - sMax, 0.04, 0)];
         const tubeGeo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(straightPts), 12, 0.042, 8, false);
-        vecGroup.add(new THREE.Mesh(tubeGeo, new THREE.MeshBasicMaterial({ color: 0x2563EB })));
-        vecGroup.add(new THREE.ArrowHelper(new THREE.Vector3(-1, 0, 0), new THREE.Vector3(xCoG - sMax + 0.2, 0.04, 0), 0.65, 0x2563EB, 0.28, 0.18));
+        vecGroup.add(new THREE.Mesh(tubeGeo, new THREE.MeshBasicMaterial({ color: straightCol })));
+        vecGroup.add(new THREE.ArrowHelper(new THREE.Vector3(-1, 0, 0), new THREE.Vector3(xCoG - sMax + 0.2, 0.04, 0), 0.65, straightCol, 0.28, 0.18));
 
         if (showGhostCar) {
-          const ghostCar = buildGhostCarSilhouette(p, 0x2563EB, xCoG, clippingPlanes, 0, 0, pitchRad, hMid);
+          const ghostCar = buildGhostCarSilhouette(p, straightCol, xCoG, clippingPlanes, 0, 0, pitchRad, hMid);
           ghostCar.position.set(xCoG - sGhost, 0.0, 0);
           vecGroup.add(ghostCar);
         }
@@ -1071,7 +1094,7 @@ export function buildCarAssembly(aeroResult, vizOptions, clippingPlanes) {
         vecGroup,
         new THREE.Vector3(xCoG, hMid + 1.38, 0),
         new THREE.Vector3(xCoG + 0.6, hMid + 2.15, 0.8),
-        dyn.ayG > 0.05 ? `DAYA MEMUSAT (${dyn.ayG.toFixed(2)}G)` : `KELAJUAN LURUS (${p.speedKmh} KM/J)`,
+        dyn.ayG > 0.05 ? `DAYA MEMUSAT (${dyn.ayG.toFixed(2)}G)` : dyn.axG < -0.15 ? `BREK LURUS (${Math.abs(dyn.axG).toFixed(1)}G)` : `KELAJUAN LURUS (${p.speedKmh} KM/J)`,
         dyn.ayG > 0.05
           ? `Roll ${dyn.rollAngleDeg.toFixed(1)}° · LLTD ${aeroResult.lltdFrontPct.toFixed(0)}% F`
           : `DF ${aeroResult.downforceKgf.toFixed(0)} kgf · h_f ${aeroResult.hf_dyn_mm.toFixed(0)}mm`,
@@ -1081,7 +1104,7 @@ export function buildCarAssembly(aeroResult, vizOptions, clippingPlanes) {
       const cw = dyn.criticalWheel;
       const cwDef = wheelDefs.find((d) => d.id === cw.id) || wheelDefs[1];
       const cwHex = cw.saturated ? '#EF4444' : cw.util >= 0.80 ? '#F59E0B' : '#10B981';
-      const cwStatus = cw.util >= 1.35 ? 'KUNCI!' : cw.saturated ? 'TEPU!' : 'CENGKAM';
+      const cwStatus = cw.shortTag || (cw.saturated ? 'TEPU!' : 'CENGKAM');
       addCalloutWithLeader(
         vecGroup,
         new THREE.Vector3(cwDef.x, 0.35, cwDef.z),

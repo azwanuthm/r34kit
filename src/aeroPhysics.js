@@ -1,4 +1,4 @@
-// Enjin Fizik Kuasi-3D Berganding v13 — 5 Bidang In Tandem + Amaran Kontekstual + Naratif Sebab-Akibat (BNR34 GT3)
+// Enjin Fizik Kuasi-3D Berganding v14 — 5 Bidang In Tandem + Amaran Kontekstual + Naratif Sebab-Akibat (BNR34 GT3)
 import { CAR_SPECS, WING_PROFILES } from './presets.js';
 
 const RHO = 1.225;  // kg/m^3 (aras laut, 15°C)
@@ -47,7 +47,7 @@ export function enforceConstraints(raw) {
     p.drsActive = false;
   }
 
-  const validScenarios = ['corner', 'braking', 'corner_exit', 'straight'];
+  const validScenarios = ['corner', 'braking', 'corner_exit', 'straight', 'drs_corner', 'heavy_brake'];
   p.activeScenario = validScenarios.includes(p.activeScenario) ? p.activeScenario : 'corner';
 
   p.speedKmh = clamp(p.speedKmh, 72, 324);
@@ -60,13 +60,16 @@ export function enforceConstraints(raw) {
   if (p.activeScenario === 'straight') {
     p.maneuverAyG = 0.0;
     p.brakingG = 0.0;
+  } else if (p.activeScenario === 'heavy_brake') {
+    p.maneuverAyG = 0.0;
+    p.throttlePct = 0;
+    if (p.brakingG < 0.2) p.brakingG = 1.6;
   } else if (p.activeScenario === 'braking') {
     p.throttlePct = 0;
     if (p.brakingG < 0.2) p.brakingG = 1.2;
   } else if (p.activeScenario === 'corner_exit') {
     p.brakingG = 0.0;
-    if (p.throttlePct < 50) p.throttlePct = 100;
-  } else if (p.activeScenario === 'corner') {
+  } else if (p.activeScenario === 'corner' || p.activeScenario === 'drs_corner') {
     p.brakingG = 0.0;
   }
 
@@ -76,7 +79,8 @@ export function enforceConstraints(raw) {
   p.arbRear = clamp(p.arbRear ?? CAR_SPECS.defaultArbRear, 0, 120);
   p.brakeBiasFront = clamp(p.brakeBiasFront ?? CAR_SPECS.defaultBrakeBiasFront, 50, 68);
   p.awdFrontPct = clamp(p.awdFrontPct ?? CAR_SPECS.defaultAwdFrontPct, 0, 50);
-  p.trackSurface = p.trackSurface === 'smooth' ? 'smooth' : 'bumpy';
+  p.absEnabled = Boolean(p.absEnabled ?? CAR_SPECS.defaultAbsEnabled);
+  p.trackSurface = ['smooth', 'bumpy', 'wet'].includes(p.trackSurface) ? p.trackSurface : 'bumpy';
 
   return p;
 }
@@ -151,15 +155,17 @@ export function computeSuspensionAndRoll(p) {
 /**
  * Bidang 3: Simplified Pacejka MF 5.2 (Load Sensitivity & Cornering Stiffness)
  */
-export function pacejkaTireProps(Fz_raw) {
+export function pacejkaTireProps(Fz_raw, trackSurface = 'bumpy') {
   const Fz = Math.max(100, Fz_raw);
   const Fz0 = CAR_SPECS.Fz0;
   const dfz = Math.max(-0.95, (Fz - Fz0) / Fz0);
-  const muX = Math.max(0.3, CAR_SPECS.pDx1 + CAR_SPECS.pDx2 * dfz);
-  const muY = Math.max(0.3, CAR_SPECS.pDy1 + CAR_SPECS.pDy2 * dfz);
+  const muScale = trackSurface === 'wet' ? 0.65 : 1.0;
+  const caScale = trackSurface === 'wet' ? 0.78 : 1.0;
+  const muX = Math.max(0.25, (CAR_SPECS.pDx1 + CAR_SPECS.pDx2 * dfz) * muScale);
+  const muY = Math.max(0.25, (CAR_SPECS.pDy1 + CAR_SPECS.pDy2 * dfz) * muScale);
   const FxMax = muX * Fz;
   const FyMax = muY * Fz;
-  const C_alpha = CAR_SPECS.pKy1 * Fz0 * Math.sin(2 * Math.atan(Fz / (CAR_SPECS.pKy2 * Fz0)));
+  const C_alpha = CAR_SPECS.pKy1 * Fz0 * Math.sin(2 * Math.atan(Fz / (CAR_SPECS.pKy2 * Fz0))) * caScale;
   return { Fz, muX, muY, FxMax, FyMax, C_alpha };
 }
 
@@ -514,21 +520,35 @@ function evaluateAeroAtState(p, V, hf_mm, hr_mm, rollSealEff = 1.0, yawCtx = nul
   };
 }
 
-function solveSteadyAeroState(p, speedKmh, brakingG = 0, rollSealEff = 1.0, yawCtx = null) {
+function solveSteadyAeroState(p, speedKmh, brakingG = 0, rollSealEff = 1.0, yawCtx = null, throttlePct = 0) {
   const V = speedKmh / 3.6;
   const susp = computeSuspensionAndRoll(p);
   const WB = CAR_SPECS.wheelbase_mm / 1000;
-  const brakeTransferN = (CAR_SPECS.mass_kg * (brakingG * G) * CAR_SPECS.cogHeight_m) / WB;
+  const P_avail = CAR_SPECS.enginePower_W * CAR_SPECS.drivetrainEff * (clamp(throttlePct, 0, 100) / 100);
 
   let hf_dyn = p.frontRideHeight;
   let hr_dyn = p.rearRideHeight;
   let aero = null;
   let hfMinReached = hf_dyn;
+  let longTransferN = 0; // + = pindah ke depan (brek / nose dive), - = pindah ke belakang (pecut / throttle squat)
+  let axLongG = 0;
 
   for (let i = 0; i < 7; i++) {
     aero = evaluateAeroAtState(p, V, hf_dyn, hr_dyn, rollSealEff, yawCtx);
-    const squatFront_mm = ((aero.F_df_front + brakeTransferN) / susp.kFrontAxle_Nm) * 1000;
-    const squatRear_mm = ((aero.F_df_rear - brakeTransferN) / susp.kRearAxle_Nm) * 1000;
+    if (brakingG > 0.01) {
+      axLongG = -brakingG;
+      longTransferN = (CAR_SPECS.mass_kg * (brakingG * G) * CAR_SPECS.cogHeight_m) / WB;
+    } else if (throttlePct > 0.5) {
+      const F_drive_raw = Math.min(CAR_SPECS.mass_kg * G * 0.95, P_avail / Math.max(15, V));
+      axLongG = Math.max(0, (F_drive_raw - aero.totalDrag) / (CAR_SPECS.mass_kg * G));
+      longTransferN = -(CAR_SPECS.mass_kg * (axLongG * G) * CAR_SPECS.cogHeight_m) / WB;
+    } else {
+      axLongG = 0;
+      longTransferN = 0;
+    }
+
+    const squatFront_mm = ((aero.F_df_front + longTransferN) / susp.kFrontAxle_Nm) * 1000;
+    const squatRear_mm = ((aero.F_df_rear - longTransferN) / susp.kRearAxle_Nm) * 1000;
 
     const next_hf = clamp(p.frontRideHeight - squatFront_mm, 22, p.frontRideHeight + 28);
     const next_hr = clamp(p.rearRideHeight - squatRear_mm, 25, p.rearRideHeight + 38);
@@ -543,6 +563,8 @@ function solveSteadyAeroState(p, speedKmh, brakingG = 0, rollSealEff = 1.0, yawC
     ...aero,
     ...susp,
     speedMs: V,
+    axLongG,
+    longTransferN,
     hf_dyn_mm: hf_dyn,
     hr_dyn_mm: hr_dyn,
     hfMinReached,
@@ -566,8 +588,8 @@ function computeKusAtSpeed(p, speedKmh, ayG = 1.0) {
   const fzRL = Math.max(120, fzRearAxle / 2 - st.dFzRearPerG * ayG);
   const fzRR = Math.max(120, fzRearAxle / 2 + st.dFzRearPerG * ayG);
 
-  const Caf = pacejkaTireProps(fzFL).C_alpha + pacejkaTireProps(fzFR).C_alpha;
-  const Car = pacejkaTireProps(fzRL).C_alpha + pacejkaTireProps(fzRR).C_alpha;
+  const Caf = pacejkaTireProps(fzFL, p.trackSurface).C_alpha + pacejkaTireProps(fzFR, p.trackSurface).C_alpha;
+  const Car = pacejkaTireProps(fzRL, p.trackSurface).C_alpha + pacejkaTireProps(fzRR, p.trackSurface).C_alpha;
 
   const kusDegPerG = (Wf / Caf - Wr / Car) * (180 / Math.PI);
   return { speedKmh, kusDegPerG, Caf, Car, st };
@@ -578,7 +600,7 @@ function computeKusAtSpeed(p, speedKmh, ayG = 1.0) {
  */
 function evaluateFourWheelFriction(p, cur, kusCurrent) {
   const WB = CAR_SPECS.wheelbase_mm / 1000;
-  const bCG = WB * CAR_SPECS.cogFrontRatio; // Jarak CoG ke gandar belakang (1.4125 m)
+  const bCG = WB * CAR_SPECS.cogFrontRatio;
   const Wf = CAR_SPECS.mass_kg * G * CAR_SPECS.cogFrontRatio;
   const Wr = CAR_SPECS.mass_kg * G * (1 - CAR_SPECS.cogFrontRatio);
 
@@ -589,9 +611,13 @@ function evaluateFourWheelFriction(p, cur, kusCurrent) {
   if (p.activeScenario === 'straight') {
     ayG = 0.0;
     const P_avail = CAR_SPECS.enginePower_W * CAR_SPECS.drivetrainEff * (p.throttlePct / 100);
-    const F_drive_raw = Math.min(CAR_SPECS.mass_kg * G * 0.9, P_avail / Math.max(15, cur.speedMs));
+    const F_drive_raw = Math.min(CAR_SPECS.mass_kg * G * 0.95, P_avail / Math.max(15, cur.speedMs));
     axG = Math.max(0, (F_drive_raw - cur.totalDrag) / (CAR_SPECS.mass_kg * G));
     modeLabel = `Lurus (${p.speedKmh} km/j · ${axG.toFixed(2)}G Pecut)`;
+  } else if (p.activeScenario === 'heavy_brake') {
+    ayG = 0.0;
+    axG = -p.brakingG;
+    modeLabel = `Brek Hujung Lurus (${p.brakingG.toFixed(1)}G Brek · 0G Sisi)`;
   } else if (p.activeScenario === 'braking') {
     ayG = p.maneuverAyG;
     axG = -p.brakingG;
@@ -601,7 +627,11 @@ function evaluateFourWheelFriction(p, cur, kusCurrent) {
     const P_avail = CAR_SPECS.enginePower_W * CAR_SPECS.drivetrainEff * (p.throttlePct / 100);
     const F_drive_raw = Math.min(CAR_SPECS.mass_kg * G * 0.95, P_avail / Math.max(15, cur.speedMs));
     axG = Math.max(0, (F_drive_raw - cur.totalDrag) / (CAR_SPECS.mass_kg * G));
-    modeLabel = `Keluar AWD (${axG.toFixed(2)}G Pecut + ${ayG.toFixed(2)}G Sisi)`;
+    modeLabel = `Keluar Hairpin (${axG.toFixed(2)}G Pecut + ${ayG.toFixed(2)}G Sisi)`;
+  } else if (p.activeScenario === 'drs_corner') {
+    ayG = p.maneuverAyG;
+    axG = 0.0;
+    modeLabel = `DRS di Selekoh (${ayG.toFixed(2)}G Sisi${p.drsActive ? ' · DRS BUKA' : ' · DRS TUTUP'})`;
   } else {
     ayG = p.maneuverAyG;
     axG = 0.0;
@@ -611,7 +641,7 @@ function evaluateFourWheelFriction(p, cur, kusCurrent) {
   const turnRadius_m = ayG > 0.05 ? (cur.speedMs * cur.speedMs) / (ayG * G) : Infinity;
   const rollAngleDeg = cur.rollDegPerG * ayG;
 
-  // Pemindahan beban membujur & melintang
+  // Pemindahan beban membujur & melintang (seragam antara brek & throttle squat!)
   const dFzLong = -(CAR_SPECS.mass_kg * (axG * G) * CAR_SPECS.cogHeight_m) / WB;
   const fzFrontTot = Math.max(400, Wf + cur.F_df_front + dFzLong);
   const fzRearTot = Math.max(400, Wr + cur.F_df_rear - dFzLong);
@@ -642,34 +672,90 @@ function evaluateFourWheelFriction(p, cur, kusCurrent) {
     FxRearAxle = F_drive_tot * (1 - p.awdFrontPct / 100);
   }
 
-  const buildWheel = (id, Fz, FyAxle, FxAxle, axleFzTot) => {
-    const tp = pacejkaTireProps(Fz);
-    const share = Fz / Math.max(200, axleFzTot);
-    const Fy = FyAxle * share;
-    const Fx = FxAxle < 0 ? FxAxle * 0.5 : FxAxle * (0.35 + 0.65 * share);
-    const ux = Fx / tp.FxMax;
-    const uy = Fy / tp.FyMax;
-    const util = Math.sqrt(ux * ux + uy * uy);
-    // Baki keupayaan daya sisi pada elips geseran selepas menampung daya membujur ux
-    const latMargin = Math.sqrt(Math.max(0.04, 1 - Math.pow(Math.min(0.98, Math.abs(ux)), 2)));
-    const FyAvail = tp.FyMax * latMargin;
-    return {
-      id, Fz, muY: tp.muY, muX: tp.muX, FxMax: tp.FxMax, FyMax: tp.FyMax,
-      C_alpha: tp.C_alpha, FyAvail, Fx, Fy, ux, uy, util, saturated: util >= 0.98
+  // Pembina pasangan roda per gandar dengan sokongan Motorsport ABS (4-Saluran Individu) & label peka konteks!
+  const buildAxlePair = (idL, fzL, idR, fzR, FyAxle, FxAxle) => {
+    const totFz = Math.max(200, fzL + fzR);
+    const tpL = pacejkaTireProps(fzL, p.trackSurface);
+    const tpR = pacejkaTireProps(fzR, p.trackSurface);
+    const shareL = fzL / totFz;
+    const shareR = fzR / totFz;
+    const FyL = FyAxle * shareL;
+    const FyR = FyAxle * shareR;
+
+    let FxL = FxAxle < 0 ? FxAxle * 0.5 : FxAxle * (0.35 + 0.65 * shareL);
+    let FxR = FxAxle < 0 ? FxAxle * 0.5 : FxAxle * (0.35 + 0.65 * shareR);
+    let absL = false;
+    let absR = false;
+
+    // Motorsport ABS (GT3 4-Channel EBD): melepaskan tekanan brek roda yang hampir terkunci supaya tidak spin-out!
+    if (p.absEnabled && FxAxle < -10) {
+      const uyL0 = FyL / tpL.FyMax;
+      const uyR0 = FyR / tpR.FyMax;
+      const capL = 0.94 * tpL.FxMax * Math.sqrt(Math.max(0.06, 1 - Math.pow(Math.min(0.95, Math.abs(uyL0)), 2)));
+      const capR = 0.94 * tpR.FxMax * Math.sqrt(Math.max(0.06, 1 - Math.pow(Math.min(0.95, Math.abs(uyR0)), 2)));
+      if (Math.abs(FxL) > capL) {
+        const bleed = Math.abs(FxL) - capL;
+        FxL = -capL;
+        absL = true;
+        // Roda luar menyerap baki brek jika masih ada margin
+        FxR = -Math.min(capR, Math.abs(FxR) + bleed * 0.65);
+      }
+      if (Math.abs(FxR) > capR) {
+        FxR = -capR;
+        absR = true;
+      }
+    }
+
+    const finalize = (id, tp, Fx, Fy, absActive) => {
+      const ux = Fx / tp.FxMax;
+      const uy = Fy / tp.FyMax;
+      const util = Math.sqrt(ux * ux + uy * uy);
+      const saturated = util >= 0.98;
+      const latMargin = Math.sqrt(Math.max(0.04, 1 - Math.pow(Math.min(0.98, Math.abs(ux)), 2)));
+      const FyAvail = tp.FyMax * latMargin;
+
+      // Label peka konteks manuver (elak kekeliruan "KUNCI" semasa selekoh atau pecutan!)
+      let shortTag = '';
+      let statusTag = 'Cengkam';
+      if (absActive && !saturated) {
+        shortTag = 'ABS';
+        statusTag = 'ABS AKTIF';
+      } else if (saturated) {
+        if (util >= 1.35) {
+          if (axG < -0.15 && Math.abs(ux) >= Math.abs(uy) * 0.65) {
+            shortTag = 'KUNCI!';
+            statusTag = 'KUNCI / LOCKUP';
+          } else if (axG > 0.10 && Math.abs(ux) >= Math.abs(uy) * 0.65) {
+            shortTag = 'SPIN!';
+            statusTag = 'WHEELSPIN!';
+          } else {
+            shortTag = 'GELINCIR!';
+            statusTag = 'GELINCIR SISI';
+          }
+        } else {
+          shortTag = 'TEPU!';
+          statusTag = 'TEPU / GELINCIR';
+        }
+      }
+
+      return {
+        id, Fz: tp.Fz, muY: tp.muY, muX: tp.muX, FxMax: tp.FxMax, FyMax: tp.FyMax,
+        C_alpha: tp.C_alpha, FyAvail, Fx, Fy, ux, uy, util, saturated, absActive, shortTag, statusTag
+      };
     };
+
+    return [finalize(idL, tpL, FxL, FyL, absL), finalize(idR, tpR, FxR, FyR, absR)];
   };
 
-  const wheels = {
-    FL: buildWheel('FL', fzMap.FL, FyFrontReq, FxFrontAxle, fzMap.FL + fzMap.FR),
-    FR: buildWheel('FR', fzMap.FR, FyFrontReq, FxFrontAxle, fzMap.FL + fzMap.FR),
-    RL: buildWheel('RL', fzMap.RL, FyRearReq, FxRearAxle, fzMap.RL + fzMap.RR),
-    RR: buildWheel('RR', fzMap.RR, FyRearReq, FxRearAxle, fzMap.RL + fzMap.RR)
-  };
+  const [FL, FR] = buildAxlePair('FL', fzMap.FL, 'FR', fzMap.FR, FyFrontReq, FxFrontAxle);
+  const [RL, RR] = buildAxlePair('RL', fzMap.RL, 'RR', fzMap.RR, FyRearReq, FxRearAxle);
+  const wheels = { FL, FR, RL, RR };
 
   const wheelArr = Object.values(wheels);
   const criticalWheel = wheelArr.reduce((a, b) => (b.util > a.util ? b : a), wheelArr[0]);
   const frontUtilMax = Math.max(wheels.FL.util, wheels.FR.util);
   const rearUtilMax = Math.max(wheels.RL.util, wheels.RR.util);
+  const absIntervened = wheelArr.some((w) => w.absActive);
 
   // Nisbah permintaan kepada keupayaan sisi gandar sebenar (elips geseran 4-roda: rhoF vs rhoR)
   const FyCapF = wheels.FL.FyAvail + wheels.FR.FyAvail;
@@ -688,14 +774,12 @@ function evaluateFourWheelFriction(p, cur, kusCurrent) {
   let steerAngleDeg = 0.0;
   let yawSpinRateCue = 0.0;
   let ayActualG = 0.0;
-  let handlingState = 'Garis Lurus';
+  let handlingState = p.activeScenario === 'heavy_brake' ? 'Brek Garis Lurus' : 'Garis Lurus';
 
   if (ayG > 0.05) {
-    // satDiff > 0 = gandar belakang lebih tepu (oversteer); satDiff < 0 = gandar hadapan lebih tepu (understeer)
     const satDiff = rhoR - rhoF;
     const rhoMax = Math.max(rhoF, rhoR);
 
-    // Susutan cengkaman berterusan tanpa lompatan apabila melepasi puncak tayar slick (~0.90)
     const gripScale = rhoMax <= 0.90
       ? 1.0
       : 1.0 / (1.0 + 1.85 * Math.pow(rhoMax - 0.90, 1.35));
@@ -703,26 +787,20 @@ function evaluateFourWheelFriction(p, cur, kusCurrent) {
     const rearExcess = Math.max(0, rhoR - 0.95);
     const frontExcess = Math.max(0, rhoF - 0.95);
 
-    // Peralihan berterusan (smoothstep): spin_out HANYA jika gandar belakang benar-benar lebih tepu daripada hadapan!
     const spinBlend = smoothstep(0.02, 0.24, rearExcess) * smoothstep(0.01, 0.12, satDiff);
     const plowBlend = smoothstep(0.02, 0.24, frontExcess) * smoothstep(-0.01, 0.10, -satDiff);
 
-    // Anjakan kelengkungan halus akibat K_us sebelum tepu
     const kusEffect = clamp(-kusCurrent * 0.11, -0.11, 0.07) * (1 - Math.max(spinBlend, plowBlend));
     cogCurvatureScale = clamp(gripScale * (1 + kusEffect) - 0.20 * spinBlend - 0.14 * plowBlend, 0.24, 1.07);
 
-    // Pecutan melintang & jejari sebenar yang dicapai CoG
     ayActualG = ayG * cogCurvatureScale;
     const R_actual = (cur.speedMs * cur.speedMs) / Math.max(0.2, ayActualG * G);
 
-    // Daya sisi sebenar per gandar (dihadkan oleh keupayaan gandar yang paling tepu!)
     const FyF_act = Math.min(FyCapF, CAR_SPECS.mass_kg * (ayActualG * G) * CAR_SPECS.cogFrontRatio);
     const FyR_act = Math.min(FyCapR, CAR_SPECS.mass_kg * (ayActualG * G) * (1 - CAR_SPECS.cogFrontRatio));
     const rhoF_act = FyF_act / Math.max(100, FyCapF);
     const rhoR_act = FyR_act / Math.max(100, FyCapR);
 
-    // Sudut gelincir kinematik tayar (Pacejka linear + pematuhan tak linear berterusan):
-    // Semasa understeer hadapan, rhoR_act kekal < 1.0 supaya beta kekal kecil positif (+1° hingga +4°), BUKAN negatif!
     alphaRDeg = (Math.atan(FyR_act / Math.max(1000, CarTot)) * 180) / Math.PI
       + 2.2 * smoothstep(0.65, 1.0, rhoR_act)
       + 36.0 * spinBlend;
@@ -731,18 +809,15 @@ function evaluateFourWheelFriction(p, cur, kusCurrent) {
       + 12.5 * plowBlend
       + 5.0 * Math.max(0, rhoF - 1.05);
 
-    // Hubungan kinematik tepat: beta_inward = |alpha_r| - b / R_actual (positif = muncung menghala ke dalam selekoh)
     const bOverRDeg = (bCG / R_actual) * (180 / Math.PI);
     bodySlipAngleDeg = clamp(alphaRDeg - bOverRDeg, -1.5, 44.0);
 
-    // Sudut stereng roda hadapan Ackermann + lebihan gelincir hadapan (memulas tajam ke kiri semasa understeer berat!)
     const lOverRDeg = (WB / R_actual) * (180 / Math.PI);
     steerAngleDeg = clamp(lOverRDeg + Math.max(0, alphaFDeg - alphaRDeg * (1 - 0.75 * spinBlend)), 0.5, 28.0);
 
     yawSpinRateCue = spinBlend;
     pathDeviation = clamp(-spinBlend + plowBlend + clamp(kusCurrent * 0.35, -0.4, 0.4) * (1 - Math.max(spinBlend, plowBlend)), -1.0, 1.0);
 
-    // Pengelasan regim yang 100% konsisten dengan satDiff, rhoF, rhoR dan K_us (sifar lompatan false oversteer!)
     if (spinBlend > 0.35) {
       regime = 'spin_out';
       handlingState = 'Spin-Out (Oversteer Ekstrem)';
@@ -763,7 +838,7 @@ function evaluateFourWheelFriction(p, cur, kusCurrent) {
   }
 
   // Semakan Imbangan Brek optimum pada rujukan brek semasa (atau 1.4G jika tidak membrek)
-  const brkRefG = p.activeScenario === 'braking' ? p.brakingG : 1.4;
+  const brkRefG = (p.activeScenario === 'braking' || p.activeScenario === 'heavy_brake') ? p.brakingG : 1.4;
   const dFzBrkRef = (CAR_SPECS.mass_kg * (brkRefG * G) * CAR_SPECS.cogHeight_m) / WB;
   const fzF_brk = Math.max(500, Wf + cur.F_df_front + dFzBrkRef);
   const fzR_brk = Math.max(500, Wr + cur.F_df_rear - dFzBrkRef);
@@ -771,7 +846,8 @@ function evaluateFourWheelFriction(p, cur, kusCurrent) {
   const brakeBiasDelta = p.brakeBiasFront - optBrakeBiasPct;
 
   let brakeVerdict = 'Imbangan Brek Ideal';
-  if (brakeBiasDelta > 3.5) brakeVerdict = 'Bias Depan Tinggi (Kunci Depan)';
+  if (p.absEnabled && absIntervened) brakeVerdict = 'Dikawal Motorsport ABS';
+  else if (brakeBiasDelta > 3.5) brakeVerdict = 'Bias Depan Tinggi (Kunci Depan)';
   else if (brakeBiasDelta < -2.5) brakeVerdict = 'Bias Belakang Tinggi (Risiko Spin)';
 
   const centripetalForceN = CAR_SPECS.mass_kg * ayG * G;
@@ -795,6 +871,7 @@ function evaluateFourWheelFriction(p, cur, kusCurrent) {
     rhoR,
     yawSpinRateCue,
     isSpinOut: regime === 'spin_out',
+    absIntervened,
     handlingState,
     wheels,
     criticalWheel,
@@ -819,11 +896,14 @@ export function solveCarAero(rawParams, options = {}) {
     ? clamp(1.0 - 0.042 * Math.pow(curRollDeg, 1.25), 0.72, 1.0)
     : 1.0;
 
-  const curPass1 = solveSteadyAeroState(p, p.speedKmh, isWindTunnel ? 0.0 : p.brakingG, curRollSeal, null);
+  const activeThrottlePct = (!isWindTunnel && p.brakingG === 0 && (p.activeScenario === 'straight' || p.activeScenario === 'corner_exit'))
+    ? p.throttlePct
+    : 0;
+  const curPass1 = solveSteadyAeroState(p, p.speedKmh, isWindTunnel ? 0.0 : p.brakingG, curRollSeal, null, activeThrottlePct);
 
   // 2. Plot Gradien Bawah-Kemudi K_us(V) (60..300 km/j) & V_cross
   //    Diselaraskan pada rujukan daya sisi yang SAMA (kusAyRef) supaya titik operasi sentiasa duduk tepat di atas lengkung!
-  const kusAyRef = (isWindTunnel || p.activeScenario === 'straight') ? 1.0 : Math.max(0.6, p.maneuverAyG);
+  const kusAyRef = (isWindTunnel || p.activeScenario === 'straight' || p.activeScenario === 'heavy_brake') ? 1.0 : Math.max(0.6, p.maneuverAyG);
   const kusCurve = [];
   let vCrossKmh = null;
   let prevPt = null;
@@ -874,7 +954,7 @@ export function solveCarAero(rawParams, options = {}) {
     const psiRearDeg = clamp(p.yawDeg + betaDeg + (Math.atan((omegaEff * bWing) / Math.max(5, V)) * 180) / Math.PI, -45, 45);
 
     // Lelaran 2: Kemas kini daya aero dengan Segi Tiga Halaju & Unsealing Tak Simetri!
-    const curPass2 = solveSteadyAeroState(p, p.speedKmh, p.brakingG, curRollSeal, { psiFrontDeg, psiCogDeg, psiRearDeg });
+    const curPass2 = solveSteadyAeroState(p, p.speedKmh, p.brakingG, curRollSeal, { psiFrontDeg, psiCogDeg, psiRearDeg }, activeThrottlePct);
     const dynPass2 = evaluateFourWheelFriction(p, curPass2, kusCurrent);
 
     const rearDfBase = Math.max(1, curPass1.components.diffuser.df + curPass1.components.wing.df);
@@ -909,11 +989,11 @@ export function solveCarAero(rawParams, options = {}) {
   // 5. Selekoh Perlahan (80 km/j)
   const st80 = solveSteadyAeroState(p, 80, 0, 1.0);
   const fnAvgHz = 0.5 * (cur.fnFrontHz + cur.fnRearHz);
-  const bumpCoeff = p.trackSurface === 'bumpy' ? 0.088 : 0.025;
+  const bumpCoeff = p.trackSurface === 'bumpy' ? 0.088 : p.trackSurface === 'wet' ? 0.045 : 0.025;
   const mechComplianceEff = clamp(1.0 - bumpCoeff * Math.pow(Math.max(0, fnAvgHz - 2.2), 1.35), 0.82, 1.0);
 
   const fzTotal80 = Math.max(2000, weightN + st80.totalDownforce);
-  const muEff80 = pacejkaTireProps(fzTotal80 / 4).muY;
+  const muEff80 = pacejkaTireProps(fzTotal80 / 4, p.trackSurface).muY;
   const lltdPen80 = Math.max(0.90, 1 - Math.max(0, Math.abs(cur.lltdFrontPct - 55.0) - 4) * 0.006);
   const corneringG80 = muEff80 * mechComplianceEff * lltdPen80 * (fzTotal80 / weightN);
 
@@ -930,7 +1010,7 @@ export function solveCarAero(rawParams, options = {}) {
 
     st200 = solveSteadyAeroState(p, 200, 0, rollSealEff200);
     const fz200 = Math.max(2000, weightN + st200.totalDownforce);
-    muEff200 = pacejkaTireProps(fz200 / 4).muY;
+    muEff200 = pacejkaTireProps(fz200 / 4, p.trackSurface).muY;
 
     let balanceEff200 = 1.0;
     if (st200.totalDownforce > 300) {
@@ -976,7 +1056,7 @@ export function solveCarAero(rawParams, options = {}) {
   const v2 = 80 / 3.6;
   const stMidBrake = solveSteadyAeroState(p, 140, 1.2, 1.0);
   const fzMid = Math.max(2000, weightN + stMidBrake.totalDownforce);
-  const muEffBrake = pacejkaTireProps(fzMid / 4).muX;
+  const muEffBrake = pacejkaTireProps(fzMid / 4, p.trackSurface).muX;
   const brakeEff = clamp(1.0 - Math.max(0, Math.abs(dynamics4W.brakeBiasDelta) - 2.0) * 0.015, 0.84, 1.0);
   const aBrakeAvg = (muEffBrake * brakeEff * fzMid + stMidBrake.totalDrag) / CAR_SPECS.mass_kg;
   const brakingDist200to80_m = (v1 * v1 - v2 * v2) / (2 * aBrakeAvg);
@@ -1110,14 +1190,20 @@ export function solveCarAero(rawParams, options = {}) {
     });
   }
 
-  // B. Semakan Peka Konteks Senario (TIADA lagi amaran brek semasa lurus!)
-  if (p.activeScenario === 'braking') {
-    if (dynamics4W.brakeBiasDelta < -2.5) {
+  // B. Semakan Peka Konteks Senario
+  if (p.activeScenario === 'braking' || p.activeScenario === 'heavy_brake') {
+    if (p.absEnabled && dynamics4W.absIntervened) {
+      warnings.push({
+        level: 'info',
+        title: 'Motorsport ABS Sedang Mengawal Kunci Tayar',
+        msg: `Unit ABS 4-saluran melepaskan tekanan brek pada roda ringan (opt bias ${dynamics4W.optBrakeBiasPct.toFixed(0)}% F) untuk mengekalkan kestabilan. Tutup suis ABS di Tab 3 jika mahu menguji kunci mekanikal tulen.`
+      });
+    } else if (dynamics4W.brakeBiasDelta < -2.5) {
       status = 'danger';
       warnings.push({
         level: 'danger',
         title: `Risiko Kunci Tayar Belakang (Brake Bias ${p.brakeBiasFront.toFixed(1)}% F)`,
-        msg: `Bias brek terlalu ke belakang berbanding imbangan beban optimum (${dynamics4W.optBrakeBiasPct.toFixed(0)}% F). Naikkan Brake Bias di Tab 3 untuk elak ekor terpusing!`
+        msg: `Bias brek terlalu ke belakang berbanding imbangan beban optimum (${dynamics4W.optBrakeBiasPct.toFixed(0)}% F). Naikkan Brake Bias atau hidupkan Motorsport ABS di Tab 3!`
       });
     } else if (dynamics4W.brakeBiasDelta > 4.0) {
       if (status === 'ok') status = 'warn';
@@ -1127,13 +1213,20 @@ export function solveCarAero(rawParams, options = {}) {
         msg: `Tayar hadapan cenderung terkunci awal berbanding optimum (${dynamics4W.optBrakeBiasPct.toFixed(0)}% F).`
       });
     }
+    if (p.speedKmh < 100 && p.brakingG > 1.3 && !p.absEnabled && dynamics4W.criticalWheel.saturated) {
+      warnings.push({
+        level: 'warn',
+        title: `Nota Konteks Kelajuan Rendah (${p.speedKmh} km/j @ ${p.brakingG.toFixed(1)}G Brek)`,
+        msg: `Kereta terbabas bukan kerana ${p.speedKmh} km/j laju, tetapi kerana brek kecemasan ekstrem ${p.brakingG.toFixed(1)}G dikenakan ketika downforce tinggal ${cur.totalDownforce.toFixed(0)} N tanpa bantuan ABS!`
+      });
+    }
   } else if (p.activeScenario === 'corner_exit') {
-    if (dynamics4W.rearUtilMax >= 0.98 && p.awdFrontPct < 25) {
+    if (dynamics4W.rearUtilMax >= 0.98 && p.awdFrontPct < 42) {
       status = 'danger';
       warnings.push({
         level: 'danger',
-        title: 'Tayar Belakang Gelincir Semasa Keluar Selekoh!',
-        msg: `Tayar belakang tepu (${Math.round(dynamics4W.rearUtilMax * 100)}%). Naikkan ATTESA AWD ke 30–40% depan (Tab 3) supaya roda hadapan membantu pecutan.`
+        title: p.speedKmh < 110 ? 'Paradoks Kelajuan Rendah: Power Oversteer (Wheelspin)!' : 'Tayar Belakang Gelincir Semasa Keluar Selekoh!',
+        msg: `Tayar belakang tepu (${Math.round(dynamics4W.rearUtilMax * 100)}%) kerana tork gear rendah F=P/v sangat besar ketika downforce masih rendah (${cur.totalDownforce.toFixed(0)} N). Urut Pendikit turun atau naikkan ATTESA depan (Tab 3).`
       });
     } else if (dynamics4W.frontUtilMax >= 0.98 && p.awdFrontPct > 35) {
       if (status === 'ok') status = 'warn';
@@ -1143,13 +1236,13 @@ export function solveCarAero(rawParams, options = {}) {
         msg: `Tayar hadapan tepu (${Math.round(dynamics4W.frontUtilMax * 100)}%) kerana tork AWD depan tinggi. Tambah front splitter (Tab 1) atau kurangkan ATTESA depan (Tab 3).`
       });
     }
-  } else if (p.activeScenario === 'corner') {
+  } else if (p.activeScenario === 'corner' || p.activeScenario === 'drs_corner') {
     if (dynamics4W.criticalWheel.saturated) {
       status = 'danger';
       warnings.push({
         level: 'danger',
-        title: `Tayar ${dynamics4W.criticalWheel.id} Melepasi Had Cengkaman (${Math.round(dynamics4W.criticalWheel.util * 100)}%)`,
-        msg: `Permintaan selekoh ${dynamics4W.ayG.toFixed(2)}G melebihi keupayaan tayar pada ${p.speedKmh} km/j. Tambah downforce (Tab 1) atau kurangkan kelajuan/G selekoh.`
+        title: `Tayar ${dynamics4W.criticalWheel.id} Melepasi Had Cengkaman (${Math.round(dynamics4W.criticalWheel.util * 100)}% ${dynamics4W.criticalWheel.shortTag})`,
+        msg: `Permintaan selekoh ${dynamics4W.ayG.toFixed(2)}G melebihi keupayaan tayar pada ${p.speedKmh} km/j${p.trackSurface === 'wet' ? ' (Litar Basah μ×0.65)' : ''}. Tambah downforce (Tab 1) atau kurangkan G selekoh.`
       });
     }
   }
@@ -1165,9 +1258,11 @@ export function solveCarAero(rawParams, options = {}) {
 
   if (p.drsActive) {
     warnings.push({
-      level: 'info',
-      title: 'DRS Aktif (-12° Flap Sayap)',
-      msg: 'Seretan dipotong untuk laluan lurus. Tutup DRS sebelum masuk selekoh.'
+      level: p.activeScenario === 'drs_corner' ? 'danger' : 'info',
+      title: p.activeScenario === 'drs_corner' ? 'DRS Terbuka di Selekoh — Bahaya Anjakan CoP!' : 'DRS Aktif (-12° Flap Sayap)',
+      msg: p.activeScenario === 'drs_corner'
+        ? `Flap sayap belakang rata menyebabkan Aero Balance melonjak ke hadapan (${cur.aeroBalanceLabel}). Tutup DRS di Tab 1 sebelum membelok!`
+        : 'Seretan dipotong untuk laluan lurus. Tutup DRS sebelum masuk selekoh.'
     });
   }
   if (p.airbrakeActive) {
@@ -1177,26 +1272,54 @@ export function solveCarAero(rawParams, options = {}) {
       msg: `Sayap belakang dicondongkan ke ${cur.components.wing.effAoA.toFixed(1)}° untuk menambah seretan brek dan menahan ekor.`
     });
   }
+  if (p.trackSurface === 'wet') {
+    warnings.push({
+      level: 'info',
+      title: 'Mod Litar Basah Aktif (Geseran Tayar μ × 0.65)',
+      msg: 'Cengkaman mekanikal tayar merosot 35% di atas asfalt basah — sumbangan downforce, suspensi lembut, dan ATTESA menghampiri 50:50 menjadi kritikal.'
+    });
+  }
 
-  // C. Bina Naratif Sebab-Akibat (2-3 ayat Bahasa Melayu jelas untuk pelajar)
+  // C. Bina Naratif Sebab-Akibat (2-3 ayat Bahasa Melayu jelas & membina gerak hati pelajar)
   const frontAeroN = cur.components.splitter.df + cur.components.canards.df;
   let narrativeText = '';
   if (p.activeScenario === 'straight') {
-    narrativeText = `Pada laluan lurus ${p.speedKmh} km/j, kit aero menjana ${(cur.totalDownforce / G).toFixed(0)} kgf daya tekan (${Math.round(cur.underbodySharePct)}% daripada lantai bawah) pada kos seretan ${cur.totalDrag.toFixed(0)} N (V_max ${vMaxKmh.toFixed(0)} km/j). Spring ${p.springFrontCorner}/${p.springRearCorner} N/mm mengekalkan h_f dinamik pada ${cur.hf_dyn_mm.toFixed(0)} mm manakala tork seretan mengangkat muncung sebanyak ${cur.dragPitchTransferN.toFixed(0)} N.`;
+    const squatN = Math.abs(cur.longTransferN || 0);
+    const pitchPhrase = p.throttlePct <= 10
+      ? `Melepaskan pendikit (0% Gas) menghapuskan daya throttle squat sehingga muncung menjunam ke h_f = ${cur.hf_dyn_mm.toFixed(1)} mm (Rake ${cur.rakeDeg.toFixed(2)}°)`
+      : `Pecutan ${dynamics4W.axG.toFixed(2)}G (throttle squat ${squatN.toFixed(0)} N) + tork seretan (${cur.dragPitchTransferN.toFixed(0)} N) menahan muncung pada h_f = ${cur.hf_dyn_mm.toFixed(1)} mm (h_r = ${cur.hr_dyn_mm.toFixed(1)} mm, Rake ${cur.rakeDeg.toFixed(2)}°)`;
+    narrativeText = `Pada laluan lurus ${p.speedKmh} km/j, kit aero menjana ${(cur.totalDownforce / G).toFixed(0)} kgf daya tekan (${Math.round(cur.underbodySharePct)}% lantai bawah) pada seretan ${cur.totalDrag.toFixed(0)} N (V_max ${vMaxKmh.toFixed(0)} km/j). ${pitchPhrase}.`;
+  } else if (p.activeScenario === 'heavy_brake') {
+    const chokeMsg = cur.components.splitter.choked
+      ? `AMARAN: h_f menjunam ke ${cur.hf_dyn_mm.toFixed(1)} mm (<38 mm) — Front Splitter tercekik (choked)! Keraskan Spring Hadapan di Tab 3.`
+      : `Spring hadapan ${p.springFrontCorner} N/mm berjaya mengekalkan h_f pada ${cur.hf_dyn_mm.toFixed(1)} mm (selamat di atas ambang choking 38 mm).`;
+    narrativeText = `Brek hujung lurus ${p.brakingG.toFixed(1)}G pada ${p.speedKmh} km/j menggabungkan ${(cur.totalDownforce / G).toFixed(0)} kgf downforce + pemindahan berat brek (mampatan depan ${cur.squatFront_mm.toFixed(1)} mm). ${chokeMsg}`;
   } else if (p.activeScenario === 'braking') {
-    const spinNote = dynamics4W.isSpinOut
-      ? ` Tayar belakang tepu & aliran lintang ψ_r=${aeroYaw.psiRearDeg.toFixed(0)}° meruntuhkan ${aeroYaw.rearDfLossPct.toFixed(0)}% downforce belakang — CoG meluncur tangen keluar sambil casis berpusing (β = +${dynamics4W.bodySlipAngleDeg.toFixed(0)}°)!`
+    const lowSpdHint = (p.speedKmh < 100 && p.brakingG > 1.3 && !p.absEnabled)
+      ? ` (Kereta terbabas bukan kerana ${p.speedKmh} km/j laju, tetapi brek ekstrem ${p.brakingG.toFixed(1)}G tanpa downforce/ABS!)`
+      : '';
+    const spinNote = p.absEnabled && dynamics4W.absIntervened
+      ? ` Motorsport ABS 4-saluran memodulasi tekanan brek pada roda ringan supaya kereta kekal stabil (β = +${dynamics4W.bodySlipAngleDeg.toFixed(1)}°).`
+      : dynamics4W.isSpinOut
+      ? ` Tayar belakang terkunci & aliran lintang ψ_r=${aeroYaw.psiRearDeg.toFixed(0)}° memotong ${aeroYaw.rearDfLossPct.toFixed(0)}% downforce belakang — CoG meluncur tangen keluar sambil casis berpusing (β = +${dynamics4W.bodySlipAngleDeg.toFixed(0)}°)!${lowSpdHint}`
       : ` Tetapan Brake Bias anda (${p.brakeBiasFront.toFixed(1)}% F) berada dalam status "${dynamics4W.brakeVerdict}" (β = ${dynamics4W.bodySlipAngleDeg >= 0 ? '+' : ''}${dynamics4W.bodySlipAngleDeg.toFixed(1)}°).`;
-    narrativeText = `Semasa brek ${p.brakingG.toFixed(1)}G pada ${p.speedKmh} km/j, pemindahan berat memampatkan spring hadapan ${cur.squatFront_mm.toFixed(1)} mm (h_f = ${cur.hf_dyn_mm.toFixed(0)} mm) dan beban optimum brek beralih ke ${dynamics4W.optBrakeBiasPct.toFixed(0)}% depan.${spinNote}`;
+    narrativeText = `Semasa brek ${p.brakingG.toFixed(1)}G + sisi ${p.maneuverAyG.toFixed(2)}G pada ${p.speedKmh} km/j, mampatan depan ${cur.squatFront_mm.toFixed(1)} mm (h_f = ${cur.hf_dyn_mm.toFixed(0)} mm) mengalihkan beban brek optimum ke ${dynamics4W.optBrakeBiasPct.toFixed(0)}% F.${spinNote}`;
   } else if (p.activeScenario === 'corner_exit') {
-    narrativeText = `Keluar selekoh ${p.speedKmh} km/j pada ${p.throttlePct}% pendikit: downforce hadapan (${frontAeroN.toFixed(0)} N) membesarkan cengkaman tayar hadapan (FR: ${(dynamics4W.wheels.FR.Fz / 1000).toFixed(1)} kN), membolehkan ATTESA menyalur ${p.awdFrontPct}% tork ke hadapan. Tayar ${dynamics4W.criticalWheel.id} menggunakan ${Math.round(dynamics4W.criticalWheel.util * 100)}% bulatan geseran MF 5.2 (${dynamics4W.handlingState}).`;
+    const paradoxNote = p.speedKmh < 110
+      ? `Paradoks Kelajuan Rendah (${p.speedKmh} km/j): daya tujahan gear rendah F=P/v sangat ganas sementara downforce tinggal ${cur.totalDownforce.toFixed(0)} N.`
+      : `Keluar selekoh ${p.speedKmh} km/j (${p.throttlePct}% gas): downforce hadapan (${frontAeroN.toFixed(0)} N) membesarkan cengkaman FR (${(dynamics4W.wheels.FR.Fz / 1000).toFixed(1)} kN).`;
+    narrativeText = `${paradoxNote} Agihan ATTESA ${p.awdFrontPct}:${100 - p.awdFrontPct} bersama throttle squat (${Math.abs(cur.longTransferN || 0).toFixed(0)} N) meletakkan tayar ${dynamics4W.criticalWheel.id} pada ${Math.round(dynamics4W.criticalWheel.util * 100)}% ${dynamics4W.criticalWheel.shortTag} (${dynamics4W.handlingState}).`;
+  } else if (p.activeScenario === 'drs_corner') {
+    narrativeText = p.drsActive
+      ? `DRS Terbuka di selekoh ${p.speedKmh} km/j (${dynamics4W.ayG.toFixed(2)}G): kehilangan downforce sayap belakang melonjakkan Aero Balance ke ${cur.aeroBalanceLabel} dan menjunamkan K_us kepada ${kusCurrent >= 0 ? '+' : ''}${kusCurrent.toFixed(2)} °/g (${dynamics4W.handlingState}, β = +${dynamics4W.bodySlipAngleDeg.toFixed(1)}°). Tutup DRS di Tab 1 untuk melihat pemulihan serta-merta!`
+      : `DRS Ditutup di selekoh ${p.speedKmh} km/j: sayap belakang kembali menjana daya tekan penuh, memulihkan Aero Balance ke ${cur.aeroBalanceLabel} dan K_us ke ${kusCurrent >= 0 ? '+' : ''}${kusCurrent.toFixed(2)} °/g (${dynamics4W.handlingState}).`;
   } else {
     const slipNote = dynamics4W.isSpinOut
       ? ` Tayar belakang hilang cengkaman & aliran lintang ψ_r=${aeroYaw.psiRearDeg.toFixed(0)}° memotong ${aeroYaw.rearDfLossPct.toFixed(0)}% downforce belakang — CoG terbabas tangen keluar sambil casis berpusing (β = +${dynamics4W.bodySlipAngleDeg.toFixed(0)}°).`
       : dynamics4W.regime === 'understeer_plow'
-      ? ` Tayar hadapan tepu (${Math.round(dynamics4W.frontUtilMax * 100)}%) — Ghost Car melebar keluar dari garisan sasaran kelabu.`
+      ? ` Tayar hadapan tepu (${Math.round(dynamics4W.frontUtilMax * 100)}%) — roda hadapan Ghost Car memulas tajam (δ=${dynamics4W.steerAngleDeg.toFixed(0)}°) tetapi badan melebar keluar dari garisan kelabu.`
       : ` Casis mengoleng ${dynamics4W.rollAngleDeg.toFixed(2)}° (β = ${dynamics4W.bodySlipAngleDeg >= 0 ? '+' : ''}${dynamics4W.bodySlipAngleDeg.toFixed(1)}°) dengan tayar ${dynamics4W.criticalWheel.id} pada ${Math.round(dynamics4W.criticalWheel.util * 100)}% had.`;
-    narrativeText = `Di selekoh ${p.speedKmh} km/j (${dynamics4W.ayG.toFixed(2)}G, R = ${Math.round(dynamics4W.turnRadius_m)} m), gabungan Aero Balance (${cur.aeroBalanceLabel}) dan LLTD ARB (${cur.lltdFrontPct.toFixed(1)}% F) menghasilkan K_us = ${kusCurrent >= 0 ? '+' : ''}${kusCurrent.toFixed(2)} °/g (${dynamics4W.handlingState}).${slipNote}`;
+    narrativeText = `Di selekoh ${p.speedKmh} km/j (${dynamics4W.ayG.toFixed(2)}G, R = ${Math.round(dynamics4W.turnRadius_m)} m${p.trackSurface === 'wet' ? ', Basah' : ''}), gabungan Aero Balance (${cur.aeroBalanceLabel}) dan LLTD ARB (${cur.lltdFrontPct.toFixed(1)}% F) menghasilkan K_us = ${kusCurrent >= 0 ? '+' : ''}${kusCurrent.toFixed(2)} °/g (${dynamics4W.handlingState}).${slipNote}`;
   }
 
   return {

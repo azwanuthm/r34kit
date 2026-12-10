@@ -1,4 +1,4 @@
-// Spesifikasi Calibrated Nissan Skyline GT-R (BNR34) GT3 & 4 Pratetap Industri (v13)
+// Spesifikasi Calibrated Nissan Skyline GT-R (BNR34) GT3, 4 Pratetap Industri & 6 Senario Paradoks (v14)
 
 export const CAR_SPECS = {
   name: 'Nissan Skyline GT-R (BNR34) — Gaya GT3',
@@ -44,6 +44,7 @@ export const CAR_SPECS = {
   defaultArbRear: 18,
   defaultBrakeBiasFront: 59.0,
   defaultAwdFrontPct: 30,
+  defaultAbsEnabled: false,
   // Pecahan seretan badan asas (Jumlah baseCd = 0.270)
   baseCdForm: 0.175,
   baseCdFriction: 0.055,
@@ -123,6 +124,7 @@ export const PRESETS = {
       arbRear: 18,
       brakeBiasFront: 59.0,
       awdFrontPct: 30,
+      absEnabled: false,
       trackSurface: 'bumpy'
     }
   },
@@ -160,6 +162,7 @@ export const PRESETS = {
       arbRear: 20,
       brakeBiasFront: 60.0,
       awdFrontPct: 25,
+      absEnabled: false,
       trackSurface: 'smooth'
     }
   },
@@ -197,6 +200,7 @@ export const PRESETS = {
       arbRear: 25,
       brakeBiasFront: 58.5,
       awdFrontPct: 38,
+      absEnabled: false,
       trackSurface: 'smooth'
     }
   },
@@ -234,6 +238,7 @@ export const PRESETS = {
       arbRear: 14,
       brakeBiasFront: 62.0,
       awdFrontPct: 20,
+      absEnabled: false,
       trackSurface: 'bumpy'
     }
   }
@@ -244,7 +249,8 @@ export const TRACK_SCENARIOS = {
     id: 'corner',
     label: 'Selekoh Laju',
     sub: '200 km/j · 1.25G',
-    desc: 'Menguji keseimbangan Aero + ARB (LLTD) + Tayar MF 5.2 semasa membelok laju. Perhatikan laluan lengkung oren, olengan casis, dan warna gegelung 4 tayar.',
+    desc: 'Menguji keseimbangan Aero + ARB (LLTD) + Tayar MF 5.2 semasa membelok laju. Perhatikan laluan CoG, Ghost Car, olengan casis, dan bulatan cengkaman.',
+    challenge: 'Naikkan Daya Selekoh ke 1.95G dan lihat tayar mana tepu dahulu, kemudian tukar ke permukaan Basah di Tab 3 untuk melihat impak geseran.',
     speedKmh: 200,
     maneuverAyG: 1.25,
     brakingG: 0.0,
@@ -255,8 +261,9 @@ export const TRACK_SCENARIOS = {
   braking: {
     id: 'braking',
     label: 'Brek & Masuk',
-    sub: '165 km/j · 1.4G Brk · 0.65G Sisi',
-    desc: 'Simulasi trail-braking keras — hidung menjunam (risiko choking splitter), beban berpindah ke depan, dan imbangan brek menentukan kestabilan ekor.',
+    sub: '165 km/j · 1.4G · 0.65G Sisi',
+    desc: 'Simulasi trail-braking keras — hidung menjunam, berat berpindah ke depan, dan imbangan brek menentukan kestabilan ekor.',
+    challenge: 'Turunkan Brake Bias di Tab 3 ke 52% F untuk melihat tayar belakang terkunci & Spin-Out, kemudian hidupkan Motorsport ABS (ON) untuk membandingkannya.',
     speedKmh: 165,
     maneuverAyG: 0.65,
     brakingG: 1.4,
@@ -266,10 +273,11 @@ export const TRACK_SCENARIOS = {
   },
   corner_exit: {
     id: 'corner_exit',
-    label: 'Keluar Selekoh AWD',
-    sub: '155 km/j · 100% Gas',
-    desc: 'Pecutan penuh keluar selekoh — lihat bagaimana downforce hadapan membesarkan bulatan cengkaman tayar hadapan supaya ATTESA boleh menyalur tork depan.',
-    speedKmh: 155,
+    label: 'Keluar Hairpin',
+    sub: '75 km/j · 0.90G · 100% Gas',
+    desc: 'Paradoks Kelajuan Rendah: tork gear rendah (F = P/v) berada pada kemuncak ketika downforce (∝ V²) hampir sifar, memecahkan cengkaman belakang!',
+    challenge: 'Cari bukaan Gas (%) maksimum sebelum tayar belakang pecah cengkaman pada 75 km/j, atau naikkan ATTESA di Tab 3 ke 44:56 untuk menambah traksi.',
+    speedKmh: 75,
     maneuverAyG: 0.90,
     brakingG: 0.0,
     throttlePct: 100,
@@ -280,12 +288,39 @@ export const TRACK_SCENARIOS = {
     id: 'straight',
     label: 'Lurus Puncak',
     sub: '260 km/j · 0G Sisi',
-    desc: 'Laluan lurus kelajuan tinggi — menguji penalti seretan (drag), tork angguk seretan (nose-up), dan mampatan spring agar splitter tidak tercekik.',
+    desc: 'Laluan lurus kelajuan tinggi — menguji seretan (drag), tork angguk seretan, throttle squat, dan kesan lift-off pitch pada ketinggian splitter.',
+    challenge: 'Seret Pendikit daripada 100% turun ke 0% (lepas gas) dan perhatikan kesan "lift-off nose dive" pada h_f/h_r, sudut Rake, dan beban tayar hadapan.',
     speedKmh: 260,
     maneuverAyG: 0.0,
     brakingG: 0.0,
     throttlePct: 95,
     drsActive: false,
     airbrakeActive: false
+  },
+  drs_corner: {
+    id: 'drs_corner',
+    label: 'DRS di Selekoh',
+    sub: '260 km/j · DRS · 0.85G',
+    desc: 'Anjakan CoP Mendadak: membuka flap DRS (-12°) semasa membelok meruntuhkan downforce belakang lalu melonjakkan CoP ke hadapan CoG!',
+    challenge: 'Perhatikan Ghost Car & gradien K_us jatuh ke zon oversteer apabila DRS terbuka. Tutup DRS di Tab 1 dan lihat kereta serta-merta stabil semula!',
+    speedKmh: 260,
+    maneuverAyG: 0.85,
+    brakingG: 0.0,
+    throttlePct: 60,
+    drsActive: true,
+    airbrakeActive: false
+  },
+  heavy_brake: {
+    id: 'heavy_brake',
+    label: 'Brek Hujung Lurus',
+    sub: '285 km/j · 1.8G · 0G Sisi',
+    desc: 'Ujian Choking Splitter: gabungan beban downforce 285 km/j dan pemindahan berat brek 1.8G memampatkan spring hadapan ke ambang kritikal 38 mm.',
+    challenge: 'Semak sama ada Front Splitter tercekik (h_f < 38 mm) dan bertukar merah. Keraskan Spring Hadapan di Tab 3 atau naikkan h_f statik di Tab 1.',
+    speedKmh: 285,
+    maneuverAyG: 0.0,
+    brakingG: 1.8,
+    throttlePct: 0,
+    drsActive: false,
+    airbrakeActive: true
   }
 };

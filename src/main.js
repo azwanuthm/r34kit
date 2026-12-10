@@ -38,6 +38,7 @@ const presetGrid = document.getElementById('preset-grid');
 const presetDesc = document.getElementById('preset-desc');
 const scenarioGrid = document.getElementById('scenario-grid');
 const scenarioDesc = document.getElementById('scenario-desc');
+const scenarioChallenge = document.getElementById('scenario-challenge');
 
 function switchChartTab(tabName) {
   document.querySelectorAll('.chart-tab-btn').forEach((b) => {
@@ -104,6 +105,9 @@ function renderScenarioButtons() {
   });
   const activeSc = TRACK_SCENARIOS[state.activeScenario] || TRACK_SCENARIOS.corner;
   scenarioDesc.innerHTML = `<strong>${activeSc.label}:</strong> ${activeSc.desc}`;
+  if (scenarioChallenge) {
+    scenarioChallenge.innerHTML = `<strong>🎯 Cabaran Mini:</strong> ${activeSc.challenge}`;
+  }
 }
 
 function syncDynamicSecondSlider() {
@@ -111,15 +115,15 @@ function syncDynamicSecondSlider() {
   const valEl = document.getElementById('val-dynSecond');
   const inp = document.getElementById('inp-dynSecond');
 
-  if (state.activeScenario === 'braking') {
+  if (state.activeScenario === 'braking' || state.activeScenario === 'heavy_brake') {
     lbl.textContent = 'Nyahpecutan Brek (G)';
     inp.min = '0.2'; inp.max = '1.8'; inp.step = '0.1';
     inp.value = state.brakingG;
     valEl.textContent = `${state.brakingG.toFixed(1)} G`;
     valEl.className = 'font-mono font-semibold text-rose-600';
   } else if (state.activeScenario === 'corner_exit') {
-    lbl.textContent = 'Pendikit Keluar Selekoh (%)';
-    inp.min = '50'; inp.max = '100'; inp.step = '5';
+    lbl.textContent = 'Pendikit Keluar Hairpin (%)';
+    inp.min = '0'; inp.max = '100'; inp.step = '5';
     inp.value = state.throttlePct;
     valEl.textContent = `${state.throttlePct}% Gas`;
     valEl.className = 'font-mono font-semibold text-emerald-600';
@@ -190,10 +194,25 @@ function syncInputsFromState() {
   });
   document.querySelectorAll('.surface-btn').forEach((b) => {
     const on = b.dataset.surface === state.trackSurface;
-    b.className = `surface-btn py-1 rounded-lg border text-[11px] font-semibold transition ${
-      on ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+    const activeCls = b.dataset.surface === 'wet'
+      ? 'border-sky-600 bg-sky-600 text-white'
+      : 'border-blue-600 bg-blue-600 text-white';
+    b.className = `surface-btn py-1 rounded-lg border text-[10.5px] font-semibold transition ${
+      on ? activeCls : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
     }`;
   });
+
+  const btnAbs = document.getElementById('btn-abs');
+  if (btnAbs) {
+    btnAbs.textContent = state.absEnabled
+      ? 'Motorsport ABS: ON (GT3 4-Saluran)'
+      : 'Motorsport ABS: OFF (Mekanikal Tulen)';
+    btnAbs.className = `w-full py-1.5 px-2.5 rounded-xl border text-[11px] font-semibold transition ${
+      state.absEnabled
+        ? 'bg-sky-600 text-white border-sky-600 shadow-sm'
+        : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-sky-50'
+    }`;
+  }
 
   const btnDrs = document.getElementById('btn-drs');
   btnDrs.textContent = state.drsActive ? 'DRS: AKTIF (-12°)' : 'DRS: TUTUP';
@@ -255,27 +274,35 @@ function updateAll() {
 
   document.getElementById('d-radius').textContent = Number.isFinite(dyn.turnRadius_m)
     ? `R = ${Math.round(dyn.turnRadius_m)} m (${dyn.handlingState.split(' (')[0]})`
-    : 'Garis Lurus';
+    : dyn.handlingState;
   document.getElementById('d-centrip').textContent = dyn.ayG > 0.05
     ? `${(dyn.centripetalForceN / 1000).toFixed(1)} kN · Roll ${dyn.rollAngleDeg.toFixed(1)}°`
-    : `0.0 kN · Drag ${res.totalDrag.toFixed(0)} N`;
-  document.getElementById('d-bal').textContent = `${res.aeroBalanceLabel} · ${res.lltdFrontPct.toFixed(1)}%`;
-  const dKus = document.getElementById('d-kus');
-  const betaStr = `β ${dyn.bodySlipAngleDeg >= 0 ? '+' : ''}${dyn.bodySlipAngleDeg.toFixed(1)}°`;
-  dKus.textContent = `${res.kusCurrent >= 0 ? '+' : ''}${res.kusCurrent.toFixed(2)} °/g · ${betaStr}`;
-  dKus.className = `font-mono font-semibold ${(res.kusCurrent < 0 || dyn.isSpinOut) ? 'text-rose-400' : Math.abs(dyn.bodySlipAngleDeg) > 6 ? 'text-amber-300' : 'text-emerald-300'}`;
+    : dyn.axG < -0.15
+    ? `Brek ${Math.abs(dyn.axG).toFixed(1)}G · Drag ${res.totalDrag.toFixed(0)} N`
+    : `Pecut ${dyn.axG.toFixed(2)}G · Drag ${res.totalDrag.toFixed(0)} N`;
+
+  const dBeta = document.getElementById('d-beta');
+  if (dBeta) {
+    dBeta.textContent = `β ${dyn.bodySlipAngleDeg >= 0 ? '+' : ''}${dyn.bodySlipAngleDeg.toFixed(1)}° · δ ${dyn.steerAngleDeg.toFixed(1)}°`;
+    dBeta.className = `font-mono font-semibold text-right ${dyn.isSpinOut ? 'text-rose-400' : Math.abs(dyn.bodySlipAngleDeg) > 6 || dyn.steerAngleDeg > 8 ? 'text-amber-300' : 'text-emerald-300'}`;
+  }
 
   const cw = dyn.criticalWheel;
   const dTire = document.getElementById('d-tire');
-  dTire.textContent = `${cw.id}: ${Math.round(cw.util * 100)}%${cw.util >= 1.35 ? ' KUNCI' : ''} (${(cw.Fz / 1000).toFixed(1)} kN)`;
-  dTire.className = `font-mono font-semibold ${cw.saturated ? 'text-rose-400' : cw.util >= 0.8 ? 'text-amber-300' : 'text-cyan-300'}`;
-  document.getElementById('d-rh').textContent = `${res.hf_dyn_mm.toFixed(0)} / ${res.hr_dyn_mm.toFixed(0)} mm (Rake ${res.rakeDeg.toFixed(1)}°)`;
+  const cwTag = cw.shortTag ? ` ${cw.shortTag}` : '';
+  dTire.textContent = `${cw.id}: ${Math.round(cw.util * 100)}%${cwTag} (${(cw.Fz / 1000).toFixed(1)} kN)`;
+  dTire.className = `font-mono font-semibold text-right ${cw.saturated ? 'text-rose-400' : cw.absActive ? 'text-sky-300' : cw.util >= 0.8 ? 'text-amber-300' : 'text-cyan-300'}`;
 
-  // Lencana Sisi 0.65G (Trail-Braking) & Bacaan Segi Tiga Halaju (ψ_f / ψ_r)
+  // Lencana Sisi 0.65G (Trail-Braking) & Lencana Motorsport ABS
   const tbPill = document.getElementById('trail-brake-pill');
   if (tbPill) {
     tbPill.classList.toggle('hidden', p.activeScenario !== 'braking');
     tbPill.textContent = `Sisi ${p.maneuverAyG.toFixed(2)}G`;
+  }
+  const absPill = document.getElementById('abs-active-pill');
+  if (absPill) {
+    absPill.classList.toggle('hidden', !p.absEnabled);
+    absPill.textContent = dyn.absIntervened ? 'ABS AKTIF' : 'ABS ON';
   }
   const dYaw = document.getElementById('d-yaw');
   if (dYaw) {
@@ -484,7 +511,7 @@ bindSlider('inp-awdSplit', 'awdFrontPct');
 // Slider ke-2 kontekstual di Tab 4 Dinamik
 document.getElementById('inp-dynSecond').oninput = (e) => {
   const val = parseFloat(e.target.value);
-  if (state.activeScenario === 'braking') state.brakingG = val;
+  if (state.activeScenario === 'braking' || state.activeScenario === 'heavy_brake') state.brakingG = val;
   else if (state.activeScenario === 'corner_exit' || state.activeScenario === 'straight') state.throttlePct = Math.round(val);
   else state.maneuverAyG = val;
   state = enforceConstraints(state);
@@ -545,6 +572,14 @@ document.querySelectorAll('.surface-btn').forEach((b) => {
     updateAll();
   };
 });
+
+document.getElementById('btn-abs').onclick = () => {
+  activePresetId = 'custom';
+  state.absEnabled = !state.absEnabled;
+  syncInputsFromState();
+  renderPresetButtons();
+  updateAll();
+};
 
 document.getElementById('btn-drs').onclick = () => {
   state.drsActive = !state.drsActive;

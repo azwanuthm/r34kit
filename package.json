@@ -1,9 +1,9 @@
 {
   "name": "studio-cad-aero-kereta-gt3",
-  "version": "1.13.0",
+  "version": "1.14.0",
   "private": true,
   "type": "module",
-  "description": "Studio CAD 3D & Makmal Maya Aerodinamik-Dinamik BNR34 GT3 \u2014 Segi Tiga Halaju 2-Lelaran, Yaw Unsealing, Hologram Ghost Car & rAF Throttling",
+  "description": "Studio CAD 3D & Makmal Maya Aerodinamik-Dinamik BNR34 GT3 \u2014 6 Senario Paradoks, Throttle Squat, Litar Basah, Motorsport ABS & Papan Telemetri Kanan Bersepadu",
   "scripts": {
     "dev": "vite",
     "build": "vite build",

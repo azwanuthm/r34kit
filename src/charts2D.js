@@ -1,4 +1,4 @@
-// Penjana Graf SVG Vektor 2D v12 (Profil Cp, Trade-Off, Kus(V) & Bulatan Geseran 4 Tayar Bersih Tanpa Pertindihan)
+// Penjana Graf SVG Vektor 2D v14 (Profil Cp, Trade-Off, Kus(V) & Bulatan Geseran 4 Tayar Bersih Tanpa Pertindihan)
 
 export function renderCpProfileSVG(cpProfile, refCpProfile, isDiffuserStalled) {
   const W = 280, H = 122;
@@ -138,23 +138,24 @@ export function renderKusCurveSVG(kusCurve, refKusCurve, currentRes) {
  * Bulatan Cengkaman 4 Tayar (G-G Friction Circles) — Susun atur lapang, SIFAR pertindihan teks!
  */
 export function renderFrictionCirclesSVG(dynamics4W) {
-  const W = 280, H = 160;
+  const W = 280, H = 172;
   const wList = [
-    { w: dynamics4W.wheels.FL, cx: 66,  cy: 58 },
-    { w: dynamics4W.wheels.FR, cx: 214, cy: 58 },
-    { w: dynamics4W.wheels.RL, cx: 66,  cy: 122 },
-    { w: dynamics4W.wheels.RR, cx: 214, cy: 122 }
+    { w: dynamics4W.wheels.FL, cx: 66,  cy: 56 },
+    { w: dynamics4W.wheels.FR, cx: 214, cy: 56 },
+    { w: dynamics4W.wheels.RL, cx: 66,  cy: 118 },
+    { w: dynamics4W.wheels.RR, cx: 214, cy: 118 }
   ];
 
   const drawOne = ({ w, cx, cy }) => {
-    const r = Math.max(12, Math.min(20, 12 + ((w.Fz - 1500) / 6000) * 8));
+    const r = Math.max(11.5, Math.min(19.5, 11.5 + ((w.Fz - 1500) / 6000) * 8));
     const clampU = Math.min(1.12, w.util);
     const angle = Math.atan2(-w.ux, -w.uy); // Selekoh kiri -> daya sisi F_y menunjuk ke KIRI (-X dalam pandangan atas 2D)
     const vx = cx + Math.cos(angle) * r * Math.min(1.02, clampU);
     const vy = cy + Math.sin(angle) * r * Math.min(1.02, clampU);
 
-    const col = w.util >= 0.98 ? '#EF4444' : w.util >= 0.80 ? '#F59E0B' : '#10B981';
-    const fillBg = w.util >= 0.98 ? 'rgba(239,68,68,0.14)' : 'rgba(15,23,42,0.035)';
+    const col = w.util >= 0.98 ? '#EF4444' : w.absActive ? '#0284C7' : w.util >= 0.80 ? '#F59E0B' : '#10B981';
+    const fillBg = w.util >= 0.98 ? 'rgba(239,68,68,0.14)' : w.absActive ? 'rgba(2,132,199,0.12)' : 'rgba(15,23,42,0.035)';
+    const tagTxt = w.shortTag ? ` ${w.shortTag}` : '';
 
     return `
       <circle cx="${cx}" cy="${cy}" r="${r.toFixed(1)}" fill="${fillBg}" stroke="${col}" stroke-width="1.6"/>
@@ -162,21 +163,24 @@ export function renderFrictionCirclesSVG(dynamics4W) {
       <line x1="${cx}" y1="${(cy - r).toFixed(1)}" x2="${cx}" y2="${(cy + r).toFixed(1)}" stroke="#CBD5E1" stroke-width="0.7"/>
       <line x1="${cx}" y1="${cy}" x2="${vx.toFixed(1)}" y2="${vy.toFixed(1)}" stroke="${col}" stroke-width="2.2" stroke-linecap="round"/>
       <circle cx="${vx.toFixed(1)}" cy="${vy.toFixed(1)}" r="2.6" fill="${col}"/>
-      <text x="${cx}" y="${(cy - r - 5).toFixed(1)}" text-anchor="middle" font-size="7.6" font-weight="700" fill="#334155">${w.id} · ${(w.Fz / 1000).toFixed(1)}kN</text>
-      <text x="${cx}" y="${(cy + r + 10).toFixed(1)}" text-anchor="middle" font-size="7.6" font-weight="700" fill="${col}">${Math.round(w.util * 100)}%${w.util >= 1.35 ? ' KUNCI!' : w.saturated ? ' TEPU!' : ''}</text>
+      <text x="${cx}" y="${(cy - r - 4.5).toFixed(1)}" text-anchor="middle" font-size="7.5" font-weight="700" fill="#334155">${w.id} · ${(w.Fz / 1000).toFixed(1)}kN</text>
+      <text x="${cx}" y="${(cy + r + 9.5).toFixed(1)}" text-anchor="middle" font-size="7.4" font-weight="700" fill="${col}">${Math.round(w.util * 100)}%${tagTxt}</text>
     `;
   };
 
   return `
   <svg viewBox="0 0 ${W} ${H}" class="w-full h-auto select-none">
-    <!-- Jalur Tajuk Bersih di Atas (dipisahkan dengan garis halus) -->
+    <!-- Jalur Tajuk Bersih di Atas -->
     <rect x="4" y="2" width="${W - 8}" height="17" rx="5" fill="#F1F5F9"/>
-    <text x="${W / 2}" y="13.5" text-anchor="middle" font-size="8.0" font-weight="700" fill="#334155">${dynamics4W.modeLabel}</text>
+    <text x="${W / 2}" y="13.5" text-anchor="middle" font-size="7.9" font-weight="700" fill="#334155">${dynamics4W.modeLabel}</text>
     <!-- Siluet casis tengah -->
-    <rect x="121" y="48" width="38" height="84" rx="9" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.1"/>
-    <text x="140" y="86" text-anchor="middle" font-size="8" font-weight="700" fill="#475569">BNR34</text>
-    <text x="140" y="97" text-anchor="middle" font-size="7" fill="#94A3B8">GT3</text>
-    <text x="140" y="44" text-anchor="middle" font-size="6.8" font-weight="600" fill="#64748B">▲ DEPAN</text>
+    <rect x="121" y="46" width="38" height="82" rx="9" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.1"/>
+    <text x="140" y="84" text-anchor="middle" font-size="8" font-weight="700" fill="#475569">BNR34</text>
+    <text x="140" y="95" text-anchor="middle" font-size="7" fill="#94A3B8">GT3</text>
+    <text x="140" y="42" text-anchor="middle" font-size="6.8" font-weight="600" fill="#64748B">▲ DEPAN</text>
     ${wList.map(drawOne).join('')}
+    <!-- Kapsyen Mikro Pedagogi (Menerangkan Fz & Lebihan Potensi) -->
+    <rect x="4" y="155" width="${W - 8}" height="14" rx="4" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="0.6"/>
+    <text x="${W / 2}" y="164.5" text-anchor="middle" font-size="6.8" font-weight="600" fill="#64748B">Saiz = Beban Fz · Hijau = Baki potensi · Merah = Had dilepasi</text>
   </svg>`;
 }

@@ -77,7 +77,7 @@ export function exportParamsTXT(res) {
     `Imbangan Brek (Bias)  : ${p.brakeBiasFront.toFixed(1)}% Depan (Optimum: ${res.dynamics4W.optBrakeBiasPct.toFixed(1)}% F)`,
     `ATTESA E-TS AWD Split : ${p.awdFrontPct}:${100 - p.awdFrontPct} (Gas: ${p.throttlePct}%)`,
     `Gradien K_us(V)       : ${res.kusCurrent >= 0 ? '+' : ''}${res.kusCurrent.toFixed(2)} deg/g (${res.vCrossKmh ? `V_cross: ${res.vCrossKmh.toFixed(0)} km/j` : 'Stabil — Tiada Crossover'})`,
-    `Permukaan Litar       : ${p.trackSurface === 'bumpy' ? 'Beralun (Bumpy)' : 'Licin (Smooth)'}`,
+    `Permukaan Litar       : ${p.trackSurface === 'wet' ? 'Basah (Wet μ×0.65)' : p.trackSurface === 'bumpy' ? 'Beralun (Bumpy)' : 'Licin (Smooth)'}`,
     `Sumber DF Lantai/Atas : ${res.underbodySharePct.toFixed(0)}% Lantai (L/D ${res.underbodyLD.toFixed(1)}) vs ${res.upperSharePct.toFixed(0)}% Atas (L/D ${res.upperLD.toFixed(1)})`,
     `Anjakan CoP (ΔCoP)    : ${res.deltaCopPct >= 0 ? '+' : ''}${res.deltaCopPct.toFixed(1)}% (${res.pitchStabilityLabel})`,
     `Kepekaan Tayar mu_eff : ${res.muEff200.toFixed(3)}`,
@@ -605,7 +605,7 @@ export function exportLearningReportHTML(res) {
         <td>${w.Fy.toFixed(0)} N</td>
         <td>${w.Fx >= 0 ? '+' : ''}${w.Fx.toFixed(0)} N</td>
         <td style="min-width:110px;"><div class="micro-wrap"><div class="micro-bar" style="width:${pct}%;background:${w.saturated ? '#fecaca' : '#bfdbfe'}"></div><span>${Math.round(w.util * 100)}%</span></div></td>
-        <td>${w.util >= 1.35 ? '<span class="tag-warn">KUNCI / LOCKUP</span>' : w.saturated ? '<span class="tag-warn">TEPU / GELINCIR</span>' : '<span class="tag-ok">Cengkam</span>'}</td>
+        <td>${w.saturated ? `<span class="tag-warn">${w.statusTag}</span>` : w.absActive ? '<span class="tag-peak">ABS AKTIF</span>' : '<span class="tag-ok">Cengkam</span>'}</td>
       </tr>`;
     }).join('')}
   </table>
@@ -623,7 +623,7 @@ export function exportLearningReportHTML(res) {
       Aero Balance = <span class="mono">${res.aeroBalanceLabel}</span> &nbsp;|&nbsp; Tork Angguk Seretan = <span class="mono">-${res.dragPitchTransferN.toFixed(0)} N (Depan) / +${res.dragPitchTransferN.toFixed(0)} N (Blkg)</span> &nbsp;|&nbsp;
       Anjakan ΔCoP = <span class="mono">${res.deltaCopPct >= 0 ? '+' : ''}${res.deltaCopPct.toFixed(1)}% (${res.pitchStabilityLabel})</span> &nbsp;|&nbsp;
       Sumber DF = <span class="mono">${res.underbodySharePct.toFixed(0)}% Lantai (L/D ${res.underbodyLD.toFixed(1)}) vs ${res.upperSharePct.toFixed(0)}% Atas (L/D ${res.upperLD.toFixed(1)})</span></p>
-    <p><strong>c) Dilema Cengkaman Mekanikal vs Aero (${p.trackSurface === 'bumpy' ? 'Litar Beralun' : 'Litar Licin'}) &amp; Prestasi Litar:</strong><br/>
+    <p><strong>c) Dilema Cengkaman Mekanikal vs Aero (${p.trackSurface === 'wet' ? 'Litar Basah (μ×0.65)' : p.trackSurface === 'bumpy' ? 'Litar Beralun' : 'Litar Licin'}) &amp; Prestasi Litar:</strong><br/>
       Selekoh Perlahan (80 km/j, η<sub>mek</sub>=${(res.mechComplianceEff * 100).toFixed(0)}%) = <span class="mono">${res.corneringG80.toFixed(2)} G</span> &nbsp;|&nbsp;
       Selekoh Laju (200 km/j, Olengan ${res.rollDeg200.toFixed(2)}°, Kedap Roll ${(res.rollSealEff200 * 100).toFixed(0)}%, μ<sub>eff</sub>=${res.muEff200.toFixed(3)}) = <span class="mono">${res.corneringG200.toFixed(2)} G</span> &nbsp;|&nbsp;
       V<sub>max</sub> = <span class="mono">${res.vMaxKmh.toFixed(1)} km/j</span> &nbsp;|&nbsp;
@@ -758,12 +758,12 @@ export function exportLearningReportHTML(res) {
   </table>
 
   <div class="study-box">
-    <p><strong>Ringkasan Model &amp; Limitasi (Kejujuran Kejuruteraan):</strong> Enjin Kuasi-3D Berganding v13 (Orkestra 5 Bidang) ini menggabungkan <strong>Pacejka MF 5.2 (4 Tayar)</strong>, <strong>ARB/LLTD</strong>, <strong>Brake Bias</strong>, dan <strong>ATTESA E-TS AWD</strong> di atas asas v7 yang menggabungkan <strong>16-Stesen Rear Wing</strong>, saluran <strong>1D Venturi Diffuser</strong> dengan susutan pemisahan beransur (<em>smooth sigmoid roll-off</em>), tork angguk seretan (<em>F<sub>drag</sub>·z<sub>drag</sub></em>), penalti olengan casis (<em>body roll seal loss</em>) semasa selekoh laju, semakan proaktif ketinggian zon brek (<em>h<sub>f,brek</sub></em>), serta 7-iterasi gandingan <strong>Aero–Suspensi</strong>. Berbanding ujian terowong angin fizikal atau CFD 3D RANS penuh, perbezaan sekitar <strong>10%–20%</strong> adalah normal kerana kesan pusaran tayar 3D penuh, ruang enjin, dan gelora tak mantap dipermudahkan dalam model analitikal masa nyata.</p>
+    <p><strong>Ringkasan Model &amp; Limitasi (Kejujuran Kejuruteraan):</strong> Enjin Kuasi-3D Berganding v14 (Orkestra 5 Bidang) ini menggabungkan <strong>Pacejka MF 5.2 (4 Tayar)</strong>, <strong>ARB/LLTD</strong>, <strong>Brake Bias</strong>, dan <strong>ATTESA E-TS AWD</strong> di atas asas v7 yang menggabungkan <strong>16-Stesen Rear Wing</strong>, saluran <strong>1D Venturi Diffuser</strong> dengan susutan pemisahan beransur (<em>smooth sigmoid roll-off</em>), tork angguk seretan (<em>F<sub>drag</sub>·z<sub>drag</sub></em>), penalti olengan casis (<em>body roll seal loss</em>) semasa selekoh laju, semakan proaktif ketinggian zon brek (<em>h<sub>f,brek</sub></em>), serta 7-iterasi gandingan <strong>Aero–Suspensi</strong>. Berbanding ujian terowong angin fizikal atau CFD 3D RANS penuh, perbezaan sekitar <strong>10%–20%</strong> adalah normal kerana kesan pusaran tayar 3D penuh, ruang enjin, dan gelora tak mantap dipermudahkan dalam model analitikal masa nyata.</p>
   </div>
 
   <!-- BAHAGIAN 7: SPESIFIKASI MATEMATIK & VERIFIKASI ENJIN FIZIK (RUJUKAN PIHAK LUAR) -->
   <h2 class="page-break">7. Spesifikasi Matematik &amp; Verifikasi Enjin Fizik (Rujukan Pihak Luar)</h2>
-  <p class="bridge">Bahagian ini mendokumenkan persamaan teras, skema penyelesaian berangka, dan petikan nilai perantaraan bagi enjin fizik kuasi-3D v13 supaya pensyarah, jurutera luar, atau pelajar dapat mengesahkan (<em>verify</em>) ketepatan kiraan aplikasi ini menggunakan kalkulator, Excel, atau MATLAB.</p>
+  <p class="bridge">Bahagian ini mendokumenkan persamaan teras, skema penyelesaian berangka, dan petikan nilai perantaraan bagi enjin fizik kuasi-3D v14 supaya pensyarah, jurutera luar, atau pelajar dapat mengesahkan (<em>verify</em>) ketepatan kiraan aplikasi ini menggunakan kalkulator, Excel, atau MATLAB.</p>
 
   <div class="calc-box">
     <h3>7.1 Model Aerodinamik Kuasi-3D Berganding</h3>
@@ -788,7 +788,7 @@ export function exportLearningReportHTML(res) {
         Spring roda (<span class="mono">k<sub>w</sub></span>) disambung bersiri dengan kekakuan menegak tayar slick (<span class="mono">k<sub>t</sub> = 310 N/mm</span>):
         <span class="mono">k<sub>ride,gandar</sub> = 2 · (k<sub>w</sub>·k<sub>t</sub>) / (k<sub>w</sub> + k<sub>t</sub>)</span>, &nbsp;
         <span class="mono">f<sub>n</sub> = (1 / 2π) · √(k<sub>ride,gandar</sub> / m<sub>s,gandar</sub>)</span>.</li>
-      <li><strong>Gelung Iterasi Ketinggian Dinamik:</strong> Pada setiap kelajuan &amp; brek, enjin menjalankan 7 lelaran <em>under-relaxed</em> (<span class="mono">h<sub>n+1</sub> = 0.5·h<sub>n</sub> + 0.5·(h<sub>0</sub> − ΔF<sub>z</sub>/k<sub>ride</sub>)</span>) dengan had <em>bump stop</em> fizikal 22 mm depan / 25 mm belakang.</li>
+      <li><strong>Gelung Iterasi Ketinggian Dinamik:</strong> Pada setiap kelajuan, brek &amp; pecutan (<em>throttle squat</em> ΔF<sub>z,pecut</sub> = −m·a<sub>x</sub>·h<sub>CoG</sub>/L), enjin menjalankan 7 lelaran <em>under-relaxed</em> (<span class="mono">h<sub>n+1</sub> = 0.5·h<sub>n</sub> + 0.5·(h<sub>0</sub> − ΔF<sub>z</sub>/k<sub>ride</sub>)</span>) dengan had <em>bump stop</em> fizikal 22 mm depan / 25 mm belakang.</li>
       <li><strong>Kekakuan Olengan &amp; Pemindahan Beban Sisi (LLTD):</strong>
         <span class="mono">K<sub>φ,susp,i</sub> = ½·k<sub>w,i</sub>·t<sub>i</sub>² + K<sub>φ,ARB,i</sub></span>, &nbsp;
         <span class="mono">K<sub>φ,eff,i</sub> = (K<sub>φ,susp,i</sub>·K<sub>φ,tire,i</sub>) / (K<sub>φ,susp,i</sub> + K<sub>φ,tire,i</sub>)</span>.
@@ -805,7 +805,7 @@ export function exportLearningReportHTML(res) {
         <span class="mono">K<sub>us</sub>(V) = (W<sub>f</sub> / C<sub>α,f,total</sub> − W<sub>r</sub> / C<sub>α,r,total</sub>) · (180 / π)</span> [deg/g], di mana <span class="mono">C<sub>α,total</sub></span> dijumlahkan daripada tayar kiri dan kanan selepas pemindahan beban sisi dan daya tekan aerodinamik pada kelajuan <span class="mono">V</span>.</li>
       <li><strong>Elips Geseran 4 Tayar (Combined Slip Brek &amp; ATTESA AWD):</strong>
         Daya brek diagih mengikut <em>Brake Bias</em> (<span class="mono">β<sub>brake</sub></span>) manakala daya pacuan diagih mengikut <em>ATTESA Split</em> (<span class="mono">λ<sub>AWD</sub></span>). Tahap penggunaan cengkaman setiap roda ialah
-        <span class="mono">η<sub>ij</sub> = √[(F<sub>x,ij</sub> / (μ<sub>x</sub>F<sub>z,ij</sub>))² + (F<sub>y,ij</sub> / (μ<sub>y</sub>F<sub>z,ij</sub>))²]</span> (≥ 1.0 bermakna tayar tepu/terkunci/gelincir).</li>
+        <span class="mono">η<sub>ij</sub> = √[(F<sub>x,ij</sub> / (μ<sub>x</sub>F<sub>z,ij</sub>))² + (F<sub>y,ij</sub> / (μ<sub>y</sub>F<sub>z,ij</sub>))²]</span> (≥ 1.0 bermakna tayar tepu; Mod Litar Basah mengenakan μ×0.65 &amp; C<sub>α</sub>×0.78; Motorsport ABS 4-saluran menghadkan daya brek roda ke 94% baki elips untuk mengelakkan kunci roda).</li>
     </ul>
     <h3>7.4 Model Kinematik Berterusan (ρ<sub>f</sub>/ρ<sub>r</sub>, α<sub>f</sub>/α<sub>r</sub>, &beta;) &amp; Ramalan Ghost Car</h3>
     <ul>
