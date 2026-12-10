@@ -1,5 +1,5 @@
-// Enjin Fizik Kuasi-3D Berganding v14 — 5 Bidang In Tandem + Amaran Kontekstual + Naratif Sebab-Akibat (BNR34 GT3)
-import { CAR_SPECS, WING_PROFILES } from './presets.js';
+// Enjin Fizik Kuasi-3D Berganding v16 — 5 Bidang In Tandem + Amaran Kontekstual + Naratif Sebab-Akibat (BNR34 GT3)
+import { CAR_SPECS, WING_PROFILES, PRESETS } from './presets.js';
 
 const RHO = 1.225;  // kg/m^3 (aras laut, 15°C)
 const G = 9.81;     // m/s^2
@@ -882,6 +882,185 @@ function evaluateFourWheelFriction(p, cur, kusCurrent) {
     rearUtilMax
   };
 }
+
+/**
+ * 3 Litar Rujukan Piawai FIA untuk Simulasi Masa Pusingan Jisim-Titik Kuasi-Mantap (Forward-Backward Integration)
+ * Jumlah jarak segmen (arc + straight) menyamai panjang rasmi setiap litar FIA.
+ */
+export const TRACK_CIRCUITS = {
+  monza: {
+    id: 'monza',
+    name: 'Monza (Litar Lurus)',
+    shortName: 'Monza',
+    styleLabel: 'Lurus Panjang',
+    lengthM: 5793,
+    cornerSharePct: 16,
+    segments: [
+      { R: 26,  arc: 90,  straight: 1090 }, // Prima Variante -> Curva Grande -> Roggia
+      { R: 28,  arc: 95,  straight: 540 },  // Roggia -> Lesmo 1
+      { R: 72,  arc: 130, straight: 220 },  // Lesmo 1 -> Lesmo 2
+      { R: 80,  arc: 140, straight: 980 },  // Lesmo 2 -> Serraglio -> Ascari
+      { R: 98,  arc: 220, straight: 940 },  // Ascari -> Back Straight -> Parabolica
+      { R: 110, arc: 248, straight: 1100 }  // Parabolica -> Main Straight (Total = 5,793 m)
+    ]
+  },
+  sepang: {
+    id: 'sepang',
+    name: 'Sepang (Seimbang)',
+    shortName: 'Sepang',
+    styleLabel: 'Seimbang',
+    lengthM: 5543,
+    cornerSharePct: 27,
+    segments: [
+      { R: 25,  arc: 115, straight: 485 }, // T1-T2 -> T3-T4
+      { R: 52,  arc: 160, straight: 365 }, // T4 -> T5-T6
+      { R: 130, arc: 320, straight: 315 }, // T5-T6 Fast S -> T7-T8
+      { R: 58,  arc: 200, straight: 285 }, // T7-T8 -> T9
+      { R: 24,  arc: 110, straight: 445 }, // T9 Hairpin -> T10-T11
+      { R: 82,  arc: 215, straight: 305 }, // T11 -> T12-T14
+      { R: 112, arc: 275, straight: 865 }, // T12-T14 -> Back Straight -> T15
+      { R: 24,  arc: 118, straight: 965 }  // T15 Hairpin -> Main Straight (Total = 5,543 m)
+    ]
+  },
+  suzuka: {
+    id: 'suzuka',
+    name: 'Suzuka (Teknikal)',
+    shortName: 'Suzuka',
+    styleLabel: 'Selekoh Laju',
+    lengthM: 5807,
+    cornerSharePct: 34,
+    segments: [
+      { R: 120, arc: 255, straight: 240 }, // T1-T2 -> Esses
+      { R: 92,  arc: 430, straight: 210 }, // S-Curves (Esses) -> Dunlop
+      { R: 128, arc: 285, straight: 370 }, // Dunlop -> Degner
+      { R: 56,  arc: 170, straight: 430 }, // Degner -> Hairpin
+      { R: 22,  arc: 112, straight: 580 }, // Hairpin -> 200R/Spoon
+      { R: 106, arc: 345, straight: 840 }, // Spoon -> Back Straight -> 130R
+      { R: 145, arc: 245, straight: 330 }, // 130R -> Casio Chicane
+      { R: 24,  arc: 115, straight: 850 }  // Casio Triangle -> Main Straight (Total = 5,807 m)
+    ]
+  }
+};
+
+export function formatLapTime(sec) {
+  if (!Number.isFinite(sec) || sec <= 0) return '--:--.--';
+  const m = Math.floor(sec / 60);
+  const rem = sec - m * 60;
+  return `${m}:${rem < 10 ? '0' : ''}${rem.toFixed(2)}`;
+}
+
+/**
+ * Penyelesai Masa Pusingan Jisim-Titik Kuasi-Mantap (Forward-Backward Spatial Integration, ds ≈ 20 m)
+ * Menggunakan sifat kenderaan sebenar (Cd, Cdf, Pacejka MF 5.2, pematuhan suspensi, imbangan aero, brek/ABS & ATTESA AWD).
+ */
+function simulateSingleCircuit(circuit, p, veh) {
+  const M = CAR_SPECS.mass_kg;
+  const W = M * G;
+  const A_ref = CAR_SPECS.frontalArea_m2;
+  const P_wheel = CAR_SPECS.enginePower_W * CAR_SPECS.drivetrainEff;
+  const Crr = CAR_SPECS.rollingResistance;
+  const { Cd, Cdf, effLow, effHigh, awdEff, brkEff } = veh;
+
+  // Langkah A: Halaju maksimum setiap selekoh v_c,i melalui 5 lelaran titik tetap
+  const vCorners = circuit.segments.map((seg) => {
+    let v = Math.sqrt(Math.max(0.5, 1.35 * G * seg.R));
+    for (let iter = 0; iter < 5; iter++) {
+      const q = 0.5 * RHO * v * v;
+      const fz = Math.max(2000, W + q * A_ref * Cdf);
+      const muY = pacejkaTireProps(fz / 4, p.trackSurface).muY;
+      const wHi = clamp((v * 3.6 - 80) / 120, 0, 1);
+      const eff = (1 - wHi) * effLow + wHi * effHigh;
+      const aLat = muY * eff * (fz / M);
+      v = Math.sqrt(Math.max(4.0, aLat * seg.R));
+    }
+    return v;
+  });
+
+  let cornerSec = 0;
+  let straightSec = 0;
+  let vPeakMs = 0;
+  const nSeg = circuit.segments.length;
+
+  // Langkah B, C & D: Integrasi Depan-Belakang (Forward Accel vs Backward Brake) di setiap laluan lurus
+  for (let i = 0; i < nSeg; i++) {
+    const seg = circuit.segments[i];
+    const vc = vCorners[i];
+    const vNext = vCorners[(i + 1) % nSeg];
+    cornerSec += seg.arc / vc;
+    if (vc > vPeakMs) vPeakMs = vc;
+
+    const steps = Math.max(4, Math.round(seg.straight / 20));
+    const ds = seg.straight / steps;
+    const vFwd = new Float64Array(steps + 1);
+    const vBwd = new Float64Array(steps + 1);
+
+    // Forward Pass (Pecutan)
+    vFwd[0] = vc;
+    for (let k = 0; k < steps; k++) {
+      const v = Math.max(5.0, vFwd[k]);
+      const q = 0.5 * RHO * v * v;
+      const df = q * A_ref * Cdf;
+      const drag = q * A_ref * Cd;
+      const fz = Math.max(2000, W + df);
+      const muX = pacejkaTireProps(fz / 4, p.trackSurface).muX;
+      const fTrac = muX * fz * awdEff;
+      const fEng = P_wheel / v;
+      const aAcc = Math.max(0, (Math.min(fEng, fTrac) - drag - Crr * fz) / M);
+      vFwd[k + 1] = Math.sqrt(v * v + 2 * aAcc * ds);
+    }
+
+    // Backward Pass (Zon Brek Automatik)
+    vBwd[steps] = vNext;
+    for (let k = steps; k > 0; k--) {
+      const v = Math.max(5.0, vBwd[k]);
+      const q = 0.5 * RHO * v * v;
+      const df = q * A_ref * Cdf;
+      const drag = q * A_ref * Cd;
+      const fz = Math.max(2000, W + df);
+      const muX = pacejkaTireProps(fz / 4, p.trackSurface).muX;
+      const aBrk = (muX * brkEff * fz + drag + Crr * fz) / M;
+      vBwd[k - 1] = Math.sqrt(v * v + 2 * aBrk * ds);
+    }
+
+    // Gabungan Profil Halaju Sebenar: v_k = min(v_fwd, v_bwd)
+    for (let k = 0; k < steps; k++) {
+      const v0 = Math.min(vFwd[k], vBwd[k]);
+      const v1 = Math.min(vFwd[k + 1], vBwd[k + 1]);
+      if (v0 > vPeakMs) vPeakMs = v0;
+      if (v1 > vPeakMs) vPeakMs = v1;
+      straightSec += ds / Math.max(1.0, 0.5 * (v0 + v1));
+    }
+  }
+
+  const totalSec = cornerSec + straightSec;
+  return {
+    id: circuit.id,
+    name: circuit.name,
+    shortName: circuit.shortName,
+    styleLabel: circuit.styleLabel,
+    lengthM: circuit.lengthM,
+    cornerSharePct: circuit.cornerSharePct,
+    totalSec,
+    cornerSec,
+    straightSec,
+    vPeakKmh: vPeakMs * 3.6,
+    formatted: formatLapTime(totalSec)
+  };
+}
+
+function computeVirtualLapTimes(p, veh) {
+  const monza = simulateSingleCircuit(TRACK_CIRCUITS.monza, p, veh);
+  const sepang = simulateSingleCircuit(TRACK_CIRCUITS.sepang, p, veh);
+  const suzuka = simulateSingleCircuit(TRACK_CIRCUITS.suzuka, p, veh);
+
+  // Tentukan karakter litar paling sesuai berdasarkan nisbah kelajuan puncak vs cengkaman selekoh
+  let bestTrackId = 'sepang';
+  if (veh.Cdf < 0.78 && veh.Cd < 0.345) bestTrackId = 'monza';
+  else if (veh.Cdf > 1.12) bestTrackId = 'suzuka';
+
+  return { monza, sepang, suzuka, bestTrackId };
+}
+
 export function solveCarAero(rawParams, options = {}) {
   const p = enforceConstraints(rawParams);
   const weightN = CAR_SPECS.mass_kg * G;
@@ -1002,6 +1181,8 @@ export function solveCarAero(rawParams, options = {}) {
   let rollDeg200 = 0.0;
   let rollSealEff200 = 1.0;
   let muEff200 = 1.45;
+  let balanceEff200 = 1.0;
+  let highSpeedMechEff = 1.0;
   let st200 = null;
 
   for (let rIter = 0; rIter < 4; rIter++) {
@@ -1012,7 +1193,7 @@ export function solveCarAero(rawParams, options = {}) {
     const fz200 = Math.max(2000, weightN + st200.totalDownforce);
     muEff200 = pacejkaTireProps(fz200 / 4, p.trackSurface).muY;
 
-    let balanceEff200 = 1.0;
+    balanceEff200 = 1.0;
     if (st200.totalDownforce > 300) {
       if (!st200.aeroBalanceValid) {
         balanceEff200 = 0.85;
@@ -1021,7 +1202,7 @@ export function solveCarAero(rawParams, options = {}) {
         balanceEff200 = Math.max(0.86, 1 - Math.max(0, balanceError200 - 4.5) * 0.007);
       }
     }
-    const highSpeedMechEff = clamp(1.0 - (bumpCoeff * 0.32) * Math.pow(Math.max(0, fnAvgHz - 2.6), 1.3), 0.90, 1.0);
+    highSpeedMechEff = clamp(1.0 - (bumpCoeff * 0.32) * Math.pow(Math.max(0, fnAvgHz - 2.6), 1.3), 0.90, 1.0);
     aLat200 = muEff200 * balanceEff200 * highSpeedMechEff * (fz200 / weightN);
   }
   const corneringG200 = aLat200;
@@ -1060,6 +1241,34 @@ export function solveCarAero(rawParams, options = {}) {
   const brakeEff = clamp(1.0 - Math.max(0, Math.abs(dynamics4W.brakeBiasDelta) - 2.0) * 0.015, 0.84, 1.0);
   const aBrakeAvg = (muEffBrake * brakeEff * fzMid + stMidBrake.totalDrag) / CAR_SPECS.mass_kg;
   const brakingDist200to80_m = (v1 * v1 - v2 * v2) / (2 * aBrakeAvg);
+
+  // 9B. Simulasi Masa Pusingan 3 Litar Maya (Monza, Sepang, Suzuka) — Sifat Kereta Tulen (bebas daripada slider speedKmh!)
+  let virtualLaps = null;
+  if (!options.skipVirtualLaps) {
+    const WB_m = CAR_SPECS.wheelbase_mm / 1000;
+    const Wf_s = weightN * CAR_SPECS.cogFrontRatio;
+    const Wr_s = weightN * (1 - CAR_SPECS.cogFrontRatio);
+    const dFzLapBrk = (CAR_SPECS.mass_kg * (1.4 * G) * CAR_SPECS.cogHeight_m) / WB_m;
+    const fzF_lap = Math.max(500, Wf_s + stMidBrake.F_df_front + dFzLapBrk);
+    const fzR_lap = Math.max(500, Wr_s + stMidBrake.F_df_rear - dFzLapBrk);
+    const optBiasLap = (fzF_lap / (fzF_lap + fzR_lap)) * 100;
+    const biasErrLap = Math.abs(p.brakeBiasFront - optBiasLap);
+    const rawBrkEff = clamp(1.0 - Math.max(0, biasErrLap - 2.0) * 0.015, 0.84, 1.0);
+    const brkEffLap = p.absEnabled ? Math.max(0.95, rawBrkEff) : rawBrkEff;
+    const awdEffLap = clamp(0.86 + 0.14 * (1 - Math.abs(p.awdFrontPct - 36) / 45), 0.84, 1.0);
+    // Penalti tambahan jika K_us di 200 km/j jatuh ke zon oversteer tidak stabil (cth: DRS terbuka di selekoh)
+    const kus200 = computeKusAtSpeed(p, 200, 1.0).kusDegPerG;
+    const osStabilityPen = kus200 < -0.02 ? clamp(1.0 + kus200 * 0.25, 0.86, 1.0) : 1.0;
+
+    virtualLaps = computeVirtualLapTimes(p, {
+      Cd: st200.totalCd,
+      Cdf: st200.totalCdf,
+      effLow: mechComplianceEff * lltdPen80,
+      effHigh: balanceEff200 * highSpeedMechEff * osStabilityPen,
+      awdEff: awdEffLap,
+      brkEff: brkEffLap
+    });
+  }
 
   // 10. Profil Tekanan Bawah Lantai Cp(x)
   const cpProfile = [];
@@ -1344,6 +1553,7 @@ export function solveCarAero(rawParams, options = {}) {
     deltaCopPct,
     pitchStabilityLabel,
     brakingDist200to80_m,
+    virtualLaps,
     cpProfile,
     kusCurve,
     kusCurrent,
@@ -1363,17 +1573,42 @@ export function computeTradeoffCurve(rawParams) {
   const pts = [];
   const angles = [0, 3, 6, 9, 12, 15, 18];
   for (const a of angles) {
-    const res = solveCarAero({ ...base, wingEnabled: true, wingAoA: a, drsActive: false, airbrakeActive: false });
-    pts.push({ aoa: a, vMaxKmh: res.vMaxKmh, corneringG: res.corneringG200, ld: res.ldRatio });
+    const res = solveCarAero(
+      { ...base, wingEnabled: true, wingAoA: a, drsActive: false, airbrakeActive: false },
+      { skipVirtualLaps: true }
+    );
+    pts.push({
+      aoa: a,
+      vMaxKmh: res.vMaxKmh,
+      corneringG: res.corneringG200,
+      ld: res.ldRatio,
+      stalled: res.components.wing.stalled
+    });
   }
   return pts;
+}
+
+const _benchmarkCache = {};
+export function getTradeoffBenchmarks(trackSurface = 'bumpy') {
+  if (_benchmarkCache[trackSurface]) return _benchmarkCache[trackSurface];
+  const ids = [
+    { id: 'low_drag', tag: 'LD' },
+    { id: 'gt3_sepang', tag: 'GT3' },
+    { id: 'time_attack', tag: 'TA' }
+  ];
+  const list = ids.map(({ id, tag }) => {
+    const r = solveCarAero({ ...PRESETS[id].params, trackSurface }, { skipVirtualLaps: true });
+    return { id, tag, vMaxKmh: r.vMaxKmh, corneringG: r.corneringG200 };
+  });
+  _benchmarkCache[trackSurface] = list;
+  return list;
 }
 
 export function computeSpeedSweep(rawParams) {
   const base = enforceConstraints(rawParams);
   const rows = [];
   for (let spd = 60; spd <= 300; spd += 20) {
-    const r = solveCarAero({ ...base, activeScenario: 'corner', speedKmh: spd, brakingG: 0 });
+    const r = solveCarAero({ ...base, activeScenario: 'corner', speedKmh: spd, brakingG: 0 }, { skipVirtualLaps: true });
     rows.push({
       speedKmh: spd,
       downforceN: r.totalDownforce,

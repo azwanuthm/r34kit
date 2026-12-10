@@ -1,10 +1,11 @@
 import './style.css';
 import { PRESETS, TRACK_SCENARIOS } from './presets.js';
-import { solveCarAero, computeTradeoffCurve, enforceConstraints } from './aeroPhysics.js';
+import { solveCarAero, computeTradeoffCurve, getTradeoffBenchmarks, enforceConstraints } from './aeroPhysics.js';
 import { StudioViewer3D } from './viewer3D.js';
 import {
   renderCpProfileSVG,
   renderTradeoffSVG,
+  renderVirtualLapsHTML,
   renderKusCurveSVG,
   renderFrictionCirclesSVG
 } from './charts2D.js';
@@ -396,7 +397,12 @@ function updateAll() {
     res.components.diffuser.stalled
   );
   const tradeoffPts = computeTradeoffCurve(p);
-  document.getElementById('chart-tradeoff').innerHTML = renderTradeoffSVG(tradeoffPts, res, refResult);
+  const benchmarks = getTradeoffBenchmarks(p.trackSurface);
+  document.getElementById('chart-tradeoff').innerHTML = renderTradeoffSVG(tradeoffPts, res, refResult, benchmarks);
+  const lapBar = document.getElementById('lap-times-bar');
+  if (lapBar) {
+    lapBar.innerHTML = renderVirtualLapsHTML(res.virtualLaps, refResult ? refResult.virtualLaps : null);
+  }
   document.getElementById('chart-kus').innerHTML = renderKusCurveSVG(
     res.kusCurve,
     refResult ? refResult.kusCurve : null,
