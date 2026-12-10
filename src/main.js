@@ -210,7 +210,8 @@ function syncInputsFromState() {
 let lastResult = null;
 
 function updateAll() {
-  const res = solveCarAero(state);
+  const isWindTunnel = (activeTab === 'kit' || activeTab === 'cfd');
+  const res = solveCarAero(state, { isWindTunnel });
   lastResult = res;
   const p = res.params;
   const dyn = res.dynamics4W;

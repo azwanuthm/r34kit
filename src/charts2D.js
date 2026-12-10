@@ -141,7 +141,7 @@ export function renderFrictionCirclesSVG(dynamics4W) {
   const drawOne = ({ w, cx, cy }) => {
     const r = Math.max(12, Math.min(20, 12 + ((w.Fz - 1500) / 6000) * 8));
     const clampU = Math.min(1.12, w.util);
-    const angle = Math.atan2(-w.ux, w.uy);
+    const angle = Math.atan2(-w.ux, -w.uy); // Selekoh kiri -> daya sisi F_y menunjuk ke KIRI (-X dalam pandangan atas 2D)
     const vx = cx + Math.cos(angle) * r * Math.min(1.02, clampU);
     const vy = cy + Math.sin(angle) * r * Math.min(1.02, clampU);
 

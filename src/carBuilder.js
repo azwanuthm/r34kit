@@ -123,6 +123,8 @@ export function buildCarAssembly(aeroResult, vizOptions, clippingPlanes) {
   const p = aeroResult.params;
   const dyn = aeroResult.dynamics4W;
   const isDynamicTab = vizOptions.activeTab === 'dynamic';
+  const isChassisTab = vizOptions.activeTab === 'chassis';
+  const isWindTunnelTab = vizOptions.activeTab === 'kit' || vizOptions.activeTab === 'cfd';
   const showLabels = vizOptions.showLabels !== false;
 
   const root = new THREE.Group();
@@ -140,9 +142,10 @@ export function buildCarAssembly(aeroResult, vizOptions, clippingPlanes) {
   const pitchRad = Math.atan2(hr - hf, WB);
   const hMid = (hf + hr) * 0.5;
 
-  // Olengan casis visual apabila di Tab 4 Dinamik (diperbesarkan 3.0x supaya kesan ARB jelas!)
-  const visualRollRad = (isDynamicTab && dyn.ayG > 0.05)
-    ? -Math.min(0.18, ((dyn.rollAngleDeg * Math.PI) / 180) * 3.0)
+  // Olengan casis visual: aktif di Tab 4 Dinamik dan juga pratonton di Tab 3 Casis (supaya pelarasan ARB terus kelihatan!)
+  const activeRollDeg = isDynamicTab ? dyn.rollAngleDeg : (isChassisTab ? aeroResult.rollDegPerG * 1.15 : 0);
+  const visualRollRad = ((isDynamicTab && dyn.ayG > 0.05) || isChassisTab)
+    ? -Math.min(0.18, ((activeRollDeg * Math.PI) / 180) * 3.2)
     : 0;
 
   // Sudut belokan roda hadapan (ke kiri = +Z) apabila di Tab 4 Dinamik
@@ -191,7 +194,25 @@ export function buildCarAssembly(aeroResult, vizOptions, clippingPlanes) {
   });
   const matTire = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.88, metalness: 0.05, clippingPlanes });
   const matRim = new THREE.MeshStandardMaterial({ color: 0xCBD5E1, metalness: 0.72, roughness: 0.22, clippingPlanes });
-  const matBrakeCaliper = new THREE.MeshStandardMaterial({ color: 0xF59E0B, metalness: 0.45, roughness: 0.30, clippingPlanes });
+  const isBrakingVisual = (p.brakingG > 0.15 && !isWindTunnelTab) || isChassisTab;
+  const frontBrakeIntensity = isBrakingVisual ? Math.max(0.2, ((p.brakeBiasFront - 48) / 20) * (p.brakingG > 0.15 ? 2.4 : 1.1)) : 0.0;
+  const rearBrakeIntensity = isBrakingVisual ? Math.max(0.2, ((68 - p.brakeBiasFront) / 20) * (p.brakingG > 0.15 ? 2.4 : 1.1)) : 0.0;
+  const matBrakeFront = new THREE.MeshStandardMaterial({
+    color: frontBrakeIntensity > 1.2 ? 0xEF4444 : 0xF59E0B,
+    emissive: 0xDC2626,
+    emissiveIntensity: frontBrakeIntensity,
+    metalness: 0.45,
+    roughness: 0.30,
+    clippingPlanes
+  });
+  const matBrakeRear = new THREE.MeshStandardMaterial({
+    color: rearBrakeIntensity > 1.2 ? 0xEF4444 : 0xF59E0B,
+    emissive: 0xDC2626,
+    emissiveIntensity: rearBrakeIntensity,
+    metalness: 0.45,
+    roughness: 0.30,
+    clippingPlanes
+  });
   const matTaillight = new THREE.MeshStandardMaterial({
     color: 0xEF4444,
     emissive: 0xDC2626,
@@ -543,9 +564,24 @@ export function buildCarAssembly(aeroResult, vizOptions, clippingPlanes) {
 
     wheels.push(spinGroup);
 
-    const caliper = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.15, 0.07), matBrakeCaliper);
+    const brakeMat = front ? matBrakeFront : matBrakeRear;
+    const caliper = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.16, 0.075), brakeMat);
     caliper.position.set(front ? 0.13 : -0.13, 0.04, z > 0 ? 0.10 : -0.10);
     steerGroup.add(caliper);
+
+    // Cakera brek menyala merah-jingga mengikut Brake Bias semasa brek atau talaan Casis
+    if (isBrakingVisual) {
+      const discGlow = new THREE.Mesh(
+        new THREE.CylinderGeometry(wheelRadius * 0.56, wheelRadius * 0.56, wheelWidth + 0.024, 20),
+        new THREE.MeshBasicMaterial({
+          color: (front ? frontBrakeIntensity : rearBrakeIntensity) > 1.1 ? 0xEF4444 : 0xF97316,
+          transparent: true,
+          opacity: Math.min(0.75, 0.18 + (front ? frontBrakeIntensity : rearBrakeIntensity) * 0.25)
+        })
+      );
+      discGlow.rotation.x = Math.PI / 2;
+      steerGroup.add(discGlow);
+    }
 
     // GEGELUNG CENGKAMAN 3D DI ATAS JALAN (Hanya di Tab 4 Dinamik!)
     if (isDynamicTab) {
@@ -641,6 +677,10 @@ export function buildCarAssembly(aeroResult, vizOptions, clippingPlanes) {
       fp.mesh = m;
     });
 
+    // Condongkan garisan arus & pusaran mengikut sudut angin sisi (yawDeg) di Tab 1/2!
+    if (Math.abs(p.yawDeg) > 0.1 && !isDynamicTab) {
+      streamGroup.rotation.y = (p.yawDeg * Math.PI) / 180;
+    }
     root.add(streamGroup);
   }
 
@@ -732,13 +772,19 @@ export function buildCarAssembly(aeroResult, vizOptions, clippingPlanes) {
         vecGroup.add(new THREE.ArrowHelper(new THREE.Vector3(-1, 0, 0), new THREE.Vector3(-5.6, 0.04, 0), 0.5, 0x2563EB, 0.28, 0.18));
       }
 
-      // Vektor Brek (Merah ke belakang) atau Pecutan AWD (Hijau ke hadapan)
+      // Vektor Brek (Mengikut Brake Bias Depan vs Belakang) atau Pecutan ATTESA AWD (Depan vs Belakang)
       if (dyn.axG < -0.15) {
-        const lenBrk = Math.min(2.1, Math.abs(dyn.axG) * 1.1);
-        vecGroup.add(new THREE.ArrowHelper(new THREE.Vector3(1, 0, 0), new THREE.Vector3(2.45, 0.65, 0), lenBrk, 0xEF4444, 0.24, 0.14));
-      } else if (dyn.axG > 0.1) {
-        const lenAcc = Math.min(1.8, dyn.axG * 1.6);
-        vecGroup.add(new THREE.ArrowHelper(new THREE.Vector3(-1, 0, 0), new THREE.Vector3(-2.55, 0.55, 0), lenAcc, 0x10B981, 0.24, 0.14));
+        const brkTotLen = Math.min(2.4, Math.abs(dyn.axG) * 1.35);
+        const fBias = p.brakeBiasFront / 100;
+        vecGroup.add(new THREE.ArrowHelper(new THREE.Vector3(1, 0, 0), new THREE.Vector3(xFrontAxle, 0.12, 0), Math.max(0.35, brkTotLen * fBias), 0xEF4444, 0.20, 0.12));
+        vecGroup.add(new THREE.ArrowHelper(new THREE.Vector3(1, 0, 0), new THREE.Vector3(xRearAxle, 0.12, 0), Math.max(0.35, brkTotLen * (1 - fBias)), 0xF97316, 0.20, 0.12));
+      } else if (dyn.axG > 0.08) {
+        const accTotLen = Math.min(2.6, Math.max(0.75, dyn.axG * 2.4));
+        const awdF = p.awdFrontPct / 100;
+        if (awdF > 0.02) {
+          vecGroup.add(new THREE.ArrowHelper(new THREE.Vector3(-1, 0, 0), new THREE.Vector3(xFrontAxle - 0.15, 0.12, 0), Math.max(0.35, accTotLen * awdF), 0x06B6D4, 0.20, 0.12));
+        }
+        vecGroup.add(new THREE.ArrowHelper(new THREE.Vector3(-1, 0, 0), new THREE.Vector3(xRearAxle - 0.15, 0.12, 0), Math.max(0.35, accTotLen * (1 - awdF)), 0x10B981, 0.20, 0.12));
       }
     } else {
       // --- MOD TAB 1-3: VEKTOR DOWNFORCE & DRAG PIAWAI ---
@@ -749,8 +795,20 @@ export function buildCarAssembly(aeroResult, vizOptions, clippingPlanes) {
       const lenR = Math.max(0.22, Math.min(1.45, Math.abs(aeroResult.F_df_rear) * scaleDF));
       vecGroup.add(new THREE.ArrowHelper(new THREE.Vector3(0, aeroResult.F_df_rear >= 0 ? -1 : 1, 0), new THREE.Vector3(xRearAxle, 1.50, 0), lenR, 0x10B981, 0.15, 0.09));
 
+      const yawRadVis = (p.yawDeg * Math.PI) / 180;
+      const dragDir = new THREE.Vector3(Math.cos(yawRadVis), 0, -Math.sin(yawRadVis)).normalize();
       const lenDrag = Math.max(0.30, Math.min(1.65, aeroResult.totalDrag * 0.00055));
-      vecGroup.add(new THREE.ArrowHelper(new THREE.Vector3(1, 0, 0), new THREE.Vector3(2.42, 0.78, 0), lenDrag, 0xEF4444, 0.17, 0.10));
+      vecGroup.add(new THREE.ArrowHelper(dragDir, new THREE.Vector3(2.42, 0.78, 0), lenDrag, 0xEF4444, 0.17, 0.10));
+
+      // Pratonton Vektor Agihan Tork ATTESA AWD di Tab 3 (Casis) supaya pelajar nampak agihan depan vs belakang!
+      if (isChassisTab) {
+        const frontFrac = p.awdFrontPct / 100;
+        const rearFrac = 1 - frontFrac;
+        if (frontFrac > 0.02) {
+          vecGroup.add(new THREE.ArrowHelper(new THREE.Vector3(-1, 0, 0), new THREE.Vector3(xFrontAxle, 0.08, 0), 0.35 + frontFrac * 1.45, 0x10B981, 0.18, 0.11));
+        }
+        vecGroup.add(new THREE.ArrowHelper(new THREE.Vector3(-1, 0, 0), new THREE.Vector3(xRearAxle, 0.08, 0), 0.35 + rearFrac * 1.45, 0x10B981, 0.18, 0.11));
+      }
     }
   }
 
@@ -762,8 +820,8 @@ export function buildCarAssembly(aeroResult, vizOptions, clippingPlanes) {
       const rText = Number.isFinite(dyn.turnRadius_m) ? `R=${Math.round(dyn.turnRadius_m)}m` : 'LURUS';
       addCalloutWithLeader(
         vecGroup,
-        new THREE.Vector3(-2.6, 0.15, dyn.ayG > 0.05 ? 0.35 : 0),
-        new THREE.Vector3(-3.0, 1.15, 1.25),
+        new THREE.Vector3(-3.3, 0.12, dyn.ayG > 0.05 ? 0.45 : 0),
+        new THREE.Vector3(-4.15, 0.95, 1.65),
         `LALUAN: ${dyn.handlingState.toUpperCase()}`,
         `${rText} · K_us ${aeroResult.kusCurrent >= 0 ? '+' : ''}${aeroResult.kusCurrent.toFixed(2)} °/g`,
         pathHex

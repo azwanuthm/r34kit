@@ -505,6 +505,8 @@ function solveSteadyAeroState(p, speedKmh, brakingG = 0, rollSealEff = 1.0) {
     hf_dyn_mm: hf_dyn,
     hr_dyn_mm: hr_dyn,
     hfMinReached,
+    downforceKgf: aero.totalDownforce / G,
+    dragKgf: aero.totalDrag / G,
     squatFront_mm: p.frontRideHeight - hf_dyn,
     squatRear_mm: p.rearRideHeight - hr_dyn
   };
@@ -683,16 +685,21 @@ function evaluateFourWheelFriction(p, cur, kusCurrent) {
   };
 }
 
-export function solveCarAero(rawParams) {
+export function solveCarAero(rawParams, options = {}) {
   const p = enforceConstraints(rawParams);
   const weightN = CAR_SPECS.mass_kg * G;
+  const isWindTunnel = Boolean(options.isWindTunnel);
 
-  // 1. Keadaan Operasi Semasa (termasuk kesan roll seal jika sedang membelok!)
+  // 1. Keadaan Operasi Semasa:
+  //    - Dalam Mod Terowong Angin (Tab 1 & 2): kereta tegak lurus (curRollSeal = 1.0, tiada olengan halimunan).
+  //    - Dalam Mod Casis/Dinamik (Tab 3 & 4): kesan olengan casis (roll seal loss) aktif mengikut maneuverAyG.
   const suspPreview = computeSuspensionAndRoll(p);
-  const curRollDeg = suspPreview.rollDegPerG * p.maneuverAyG;
-  const curRollSeal = p.maneuverAyG > 0.05 ? clamp(1.0 - 0.042 * Math.pow(curRollDeg, 1.25), 0.72, 1.0) : 1.0;
+  const curRollDeg = isWindTunnel ? 0.0 : suspPreview.rollDegPerG * p.maneuverAyG;
+  const curRollSeal = (!isWindTunnel && p.maneuverAyG > 0.05)
+    ? clamp(1.0 - 0.042 * Math.pow(curRollDeg, 1.25), 0.72, 1.0)
+    : 1.0;
 
-  const cur = solveSteadyAeroState(p, p.speedKmh, p.brakingG, curRollSeal);
+  const cur = solveSteadyAeroState(p, p.speedKmh, isWindTunnel ? 0.0 : p.brakingG, curRollSeal);
   const porpoisingRisk = p.splitterLength > 30 && (cur.hf_dyn_mm < 36 || (cur.hfMinReached < 38 && p.speedKmh >= 220));
 
   // 2. Semakan Proaktif Choking Zon Brek (1.4G @ 200 km/j)
@@ -985,7 +992,7 @@ export function solveCarAero(rawParams) {
   const frontAeroN = cur.components.splitter.df + cur.components.canards.df;
   let narrativeText = '';
   if (p.activeScenario === 'straight') {
-    narrativeText = `Pada laluan lurus ${p.speedKmh} km/j, kit aero menjana ${cur.downforceKgf.toFixed(0)} kgf daya tekan (${Math.round(cur.underbodySharePct)}% daripada lantai bawah) pada kos seretan ${cur.totalDrag.toFixed(0)} N (V_max ${vMaxKmh.toFixed(0)} km/j). Spring ${p.springFrontCorner}/${p.springRearCorner} N/mm mengekalkan h_f dinamik pada ${cur.hf_dyn_mm.toFixed(0)} mm manakala tork seretan mengangkat muncung sebanyak ${cur.dragPitchTransferN.toFixed(0)} N.`;
+    narrativeText = `Pada laluan lurus ${p.speedKmh} km/j, kit aero menjana ${(cur.totalDownforce / G).toFixed(0)} kgf daya tekan (${Math.round(cur.underbodySharePct)}% daripada lantai bawah) pada kos seretan ${cur.totalDrag.toFixed(0)} N (V_max ${vMaxKmh.toFixed(0)} km/j). Spring ${p.springFrontCorner}/${p.springRearCorner} N/mm mengekalkan h_f dinamik pada ${cur.hf_dyn_mm.toFixed(0)} mm manakala tork seretan mengangkat muncung sebanyak ${cur.dragPitchTransferN.toFixed(0)} N.`;
   } else if (p.activeScenario === 'braking') {
     narrativeText = `Semasa brek ${p.brakingG.toFixed(1)}G pada ${p.speedKmh} km/j, pemindahan berat memampatkan spring hadapan sebanyak ${cur.squatFront_mm.toFixed(1)} mm (h_f = ${cur.hf_dyn_mm.toFixed(0)} mm) dan beban optimum brek beralih ke ${dynamics4W.optBrakeBiasPct.toFixed(0)}% depan. Tetapan Brake Bias anda (${p.brakeBiasFront.toFixed(1)}% F) berada dalam status "${dynamics4W.brakeVerdict}" dengan tayar paling sibuk ${dynamics4W.criticalWheel.id} (${Math.round(dynamics4W.criticalWheel.util * 100)}%).`;
   } else if (p.activeScenario === 'corner_exit') {
@@ -996,6 +1003,7 @@ export function solveCarAero(rawParams) {
 
   return {
     params: p,
+    isWindTunnel,
     ...cur,
     fnAvgHz,
     mechComplianceEff,
