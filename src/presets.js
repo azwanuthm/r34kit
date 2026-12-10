@@ -1,4 +1,4 @@
-// Spesifikasi Calibrated Nissan Skyline GT-R (BNR34) GT3 & 4 Pratetap Industri (v9)
+// Spesifikasi Calibrated Nissan Skyline GT-R (BNR34) GT3 & 4 Pratetap Industri (v13)
 
 export const CAR_SPECS = {
   name: 'Nissan Skyline GT-R (BNR34) — Gaya GT3',
@@ -255,7 +255,7 @@ export const TRACK_SCENARIOS = {
   braking: {
     id: 'braking',
     label: 'Brek & Masuk',
-    sub: '165 km/j · 1.4G',
+    sub: '165 km/j · 1.4G Brk · 0.65G Sisi',
     desc: 'Simulasi trail-braking keras — hidung menjunam (risiko choking splitter), beban berpindah ke depan, dan imbangan brek menentukan kestabilan ekor.',
     speedKmh: 165,
     maneuverAyG: 0.65,

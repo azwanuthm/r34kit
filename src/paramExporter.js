@@ -758,12 +758,12 @@ export function exportLearningReportHTML(res) {
   </table>
 
   <div class="study-box">
-    <p><strong>Ringkasan Model &amp; Limitasi (Kejujuran Kejuruteraan):</strong> Enjin Kuasi-3D Berganding v12 (Orkestra 5 Bidang) ini menggabungkan <strong>Pacejka MF 5.2 (4 Tayar)</strong>, <strong>ARB/LLTD</strong>, <strong>Brake Bias</strong>, dan <strong>ATTESA E-TS AWD</strong> di atas asas v7 yang menggabungkan <strong>16-Stesen Rear Wing</strong>, saluran <strong>1D Venturi Diffuser</strong> dengan susutan pemisahan beransur (<em>smooth sigmoid roll-off</em>), tork angguk seretan (<em>F<sub>drag</sub>·z<sub>drag</sub></em>), penalti olengan casis (<em>body roll seal loss</em>) semasa selekoh laju, semakan proaktif ketinggian zon brek (<em>h<sub>f,brek</sub></em>), serta 7-iterasi gandingan <strong>Aero–Suspensi</strong>. Berbanding ujian terowong angin fizikal atau CFD 3D RANS penuh, perbezaan sekitar <strong>10%–20%</strong> adalah normal kerana kesan pusaran tayar 3D penuh, ruang enjin, dan gelora tak mantap dipermudahkan dalam model analitikal masa nyata.</p>
+    <p><strong>Ringkasan Model &amp; Limitasi (Kejujuran Kejuruteraan):</strong> Enjin Kuasi-3D Berganding v13 (Orkestra 5 Bidang) ini menggabungkan <strong>Pacejka MF 5.2 (4 Tayar)</strong>, <strong>ARB/LLTD</strong>, <strong>Brake Bias</strong>, dan <strong>ATTESA E-TS AWD</strong> di atas asas v7 yang menggabungkan <strong>16-Stesen Rear Wing</strong>, saluran <strong>1D Venturi Diffuser</strong> dengan susutan pemisahan beransur (<em>smooth sigmoid roll-off</em>), tork angguk seretan (<em>F<sub>drag</sub>·z<sub>drag</sub></em>), penalti olengan casis (<em>body roll seal loss</em>) semasa selekoh laju, semakan proaktif ketinggian zon brek (<em>h<sub>f,brek</sub></em>), serta 7-iterasi gandingan <strong>Aero–Suspensi</strong>. Berbanding ujian terowong angin fizikal atau CFD 3D RANS penuh, perbezaan sekitar <strong>10%–20%</strong> adalah normal kerana kesan pusaran tayar 3D penuh, ruang enjin, dan gelora tak mantap dipermudahkan dalam model analitikal masa nyata.</p>
   </div>
 
   <!-- BAHAGIAN 7: SPESIFIKASI MATEMATIK & VERIFIKASI ENJIN FIZIK (RUJUKAN PIHAK LUAR) -->
   <h2 class="page-break">7. Spesifikasi Matematik &amp; Verifikasi Enjin Fizik (Rujukan Pihak Luar)</h2>
-  <p class="bridge">Bahagian ini mendokumenkan persamaan teras, skema penyelesaian berangka, dan petikan nilai perantaraan bagi enjin fizik kuasi-3D v12 supaya pensyarah, jurutera luar, atau pelajar dapat mengesahkan (<em>verify</em>) ketepatan kiraan aplikasi ini menggunakan kalkulator, Excel, atau MATLAB.</p>
+  <p class="bridge">Bahagian ini mendokumenkan persamaan teras, skema penyelesaian berangka, dan petikan nilai perantaraan bagi enjin fizik kuasi-3D v13 supaya pensyarah, jurutera luar, atau pelajar dapat mengesahkan (<em>verify</em>) ketepatan kiraan aplikasi ini menggunakan kalkulator, Excel, atau MATLAB.</p>
 
   <div class="calc-box">
     <h3>7.1 Model Aerodinamik Kuasi-3D Berganding</h3>
@@ -814,6 +814,10 @@ export function exportLearningReportHTML(res) {
         <span class="mono">ρ<sub>r</sub> = F<sub>y,req,r</sub> / (F<sub>y,avail,RL</sub>+F<sub>y,avail,RR</sub>)</span>. Perbezaan <span class="mono">ρ<sub>r</sub> − ρ<sub>f</sub></span> menentukan regim <em>understeer</em> vs <em>spin-out</em> secara licin tanpa lompatan <em>false oversteer</em>.</li>
       <li><strong>Kinematik Sudut Gelincir Badan (&beta;) &amp; Stereng (&delta;):</strong>
         Sudut gelincir gandar belakang dan hadapan (<span class="mono">α<sub>r</sub>, α<sub>f</sub></span>) dikira daripada kekakuan selekoh Pacejka <span class="mono">C<sub>Fα</sub></span> ditambah pematuhan tak linear berterusan, menghasilkan <span class="mono">β = |α<sub>r</sub>| − b/R<sub>act</sub></span> (kekal kecil positif semasa <em>understeer</em> laju, dan melonjak ke +15°–44° semasa <em>spin-out</em>) serta sudut stereng <span class="mono">δ = L/R<sub>act</sub> + max(0, α<sub>f</sub> − α<sub>r</sub>)</span> yang memulas roda hadapan <em>Ghost Car</em> secara visual.</li>
+      <li><strong>Gandingan 2-Lelaran Segi Tiga Halaju &amp; Runtuhan Vakum Belakang (Aero Yaw Unsealing):</strong>
+        Semasa membelok di luar mod terowong angin, Lelaran 2 menyuap balik sudut aliran tempatan hadapan
+        <span class="mono">ψ<sub>f</sub> = ψ<sub>angin</sub> + β − arctan(ω·a<sub>spl</sub>/V)</span> dan belakang
+        <span class="mono">ψ<sub>r</sub> = ψ<sub>angin</sub> + β + arctan(ω·b<sub>wing</sub>/V)</span> ke dalam penyelesai aerodinamik. Kerana kepekaan yaw tidak simetri (<em>venturi unsealing</em> diffuser &amp; <em>endplate stall</em> sayap belakang jatuh lebih pantas berbanding <em>splitter</em> hadapan apabila |ψ<sub>r</sub>| &gt; 10°), CoP melonjak ke hadapan CoG — menangkap gelung suap balik positif <em>aero-induced spin-out</em> jentera GT3/F1.</li>
     </ul>
   </div>
 
@@ -830,6 +834,7 @@ export function exportLearningReportHTML(res) {
     <tr><td>Semakan Proaktif Zon Brek (1.4G @ 200 km/j)</td><td><strong>h<sub>f,brek</sub> = ${res.hf_brake_check_mm.toFixed(2)} mm</strong></td><td>Had choking = 38.0 mm | Opt Bias = ${res.dynamics4W.optBrakeBiasPct.toFixed(1)}% F</td></tr>
     <tr><td>K<sub>us</sub> Semasa &amp; Olengan Manuver (${res.dynamics4W.modeLabel})</td><td><strong>${res.kusCurrent >= 0 ? '+' : ''}${res.kusCurrent.toFixed(3)} deg/g</strong> · Roll ${res.dynamics4W.rollAngleDeg.toFixed(2)}°</td><td>${res.vCrossKmh ? `V_cross = ${res.vCrossKmh.toFixed(1)} km/j` : 'Tiada lintasan sifar (60–300 km/j)'}</td></tr>
     <tr><td>Regim Kinematik CoG, Gelincir (&beta;) &amp; Stereng (&delta;)</td><td><strong>${res.dynamics4W.handlingState}</strong> · <strong>β = ${res.dynamics4W.bodySlipAngleDeg >= 0 ? '+' : ''}${res.dynamics4W.bodySlipAngleDeg.toFixed(1)}°</strong> · δ = ${res.dynamics4W.steerAngleDeg.toFixed(1)}°</td><td>ρ<sub>f</sub> = ${res.dynamics4W.rhoF.toFixed(2)} vs ρ<sub>r</sub> = ${res.dynamics4W.rhoR.toFixed(2)} · Skala CoG = ${res.dynamics4W.cogCurvatureScale.toFixed(2)}×</td></tr>
+    <tr><td>Segi Tiga Halaju (ψ<sub>f</sub> / ψ<sub>r</sub>) &amp; Unsealing Belakang</td><td><strong>${res.aeroYaw ? `${res.aeroYaw.psiFrontDeg >= 0 ? '+' : ''}${res.aeroYaw.psiFrontDeg.toFixed(1)}° / ${res.aeroYaw.psiRearDeg >= 0 ? '+' : ''}${res.aeroYaw.psiRearDeg.toFixed(1)}°` : '0.0° / 0.0°'}</strong></td><td>${res.aeroYaw?.active ? `Susutan DF Blkg = −${res.aeroYaw.rearDfLossPct.toFixed(1)}% · ΔCoP(Yaw) = ${res.aeroYaw.copShiftFromYawPct >= 0 ? '+' : ''}${res.aeroYaw.copShiftFromYawPct.toFixed(1)}% WB` : 'Mod Terowong Angin / Lurus (Tiada Suap Balik Selekoh)'}</td></tr>
   </table>
 
   <h3>7.6 Rujukan Piawai Kejuruteraan &amp; Sempadan Sah Model</h3>

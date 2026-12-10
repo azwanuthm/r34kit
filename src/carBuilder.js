@@ -1,4 +1,4 @@
-// Pembina Geometri 3D Parametrik BNR34 GT3 v12 + Visualisasi Dinamik Pemanduan Kontekstual (Gaya aero-ebon)
+// Pembina Geometri 3D Parametrik BNR34 GT3 v13 + Visualisasi Dinamik Pemanduan Kontekstual (Gaya aero-ebon)
 import * as THREE from 'three';
 import { CAR_SPECS, WING_PROFILES } from './presets.js';
 
@@ -796,7 +796,12 @@ export function buildCarAssembly(aeroResult, vizOptions, clippingPlanes) {
         new THREE.Vector3(3.5, Math.max(0.22, diffExitY + (aeroResult.components.diffuser.stalled ? 0.02 : 0.25)), zOff * 0.72)
       ];
       const lowerCurve = new THREE.CatmullRomCurve3(lowerPts);
-      const lowerColor = aeroResult.components.diffuser.stalled ? 0xEF4444 : 0x06B6D4;
+      const yawUnsealWarn = aeroResult.aeroYaw?.active && aeroResult.aeroYaw.rearDfLossPct >= 14.0;
+      const lowerColor = aeroResult.components.diffuser.stalled
+        ? 0xEF4444
+        : yawUnsealWarn
+        ? 0xF97316
+        : 0x06B6D4;
       streamGroup.add(new THREE.Line(
         new THREE.BufferGeometry().setFromPoints(lowerCurve.getPoints(36)),
         new THREE.LineBasicMaterial({ color: lowerColor, transparent: true, opacity: isDynamicTab ? 0.35 : 0.65 })
@@ -833,11 +838,26 @@ export function buildCarAssembly(aeroResult, vizOptions, clippingPlanes) {
       fp.mesh = m;
     });
 
-    // Condongkan garisan arus & pusaran mengikut sudut angin sisi (yawDeg) di Tab 1/2!
-    if (Math.abs(p.yawDeg) > 0.1 && !isDynamicTab) {
-      streamGroup.rotation.y = (p.yawDeg * Math.PI) / 180;
+    // Condongkan garisan arus & pusaran mengikut Segi Tiga Halaju (Tab 4: -psiCogDeg) atau Angin Sisi (Tab 1/2: -yawDeg)
+    // Konvensyen Three.js (-X depan, +Z kiri): rotY(-psi) menghalakan angin dari depan-kanan (-X,-Z) ke belakang-kiri (+X,+Z)!
+    const psiStreamDeg = isDynamicTab
+      ? (aeroResult.aeroYaw?.active ? aeroResult.aeroYaw.psiCogDeg : 0)
+      : p.yawDeg;
+    if (Math.abs(psiStreamDeg) > 0.25) {
+      streamGroup.rotation.y = -(psiStreamDeg * Math.PI) / 180;
     }
     root.add(streamGroup);
+
+    // Penunjuk Arah Angin Sisi (Crosswind Cue) di permukaan lantai apabila |yawDeg| > 0.5° dalam Tab 1/2
+    if (!isDynamicTab && Math.abs(p.yawDeg) > 0.5) {
+      const cwRad = (p.yawDeg * Math.PI) / 180;
+      const cwDir = new THREE.Vector3(Math.cos(cwRad), 0, Math.sin(cwRad)).normalize();
+      const sideSign = p.yawDeg > 0 ? -1 : 1; // angin datang dari sisi -Z jika yaw > 0, sisi +Z jika yaw < 0
+      [-1.1, 0.7].forEach((xStart) => {
+        const origin = new THREE.Vector3(xStart - cwDir.x * 1.1, 0.05, sideSign * 2.15 - cwDir.z * 0.6);
+        root.add(new THREE.ArrowHelper(cwDir, origin, 1.55, 0x0EA5E9, 0.26, 0.16));
+      });
+    }
   }
 
   // =========================================================================
@@ -1005,7 +1025,7 @@ export function buildCarAssembly(aeroResult, vizOptions, clippingPlanes) {
       vecGroup.add(new THREE.ArrowHelper(new THREE.Vector3(0, aeroResult.F_df_rear >= 0 ? -1 : 1, 0), new THREE.Vector3(xRearAxle, 1.50, 0), lenR, 0x10B981, 0.15, 0.09));
 
       const yawRadVis = (p.yawDeg * Math.PI) / 180;
-      const dragDir = new THREE.Vector3(Math.cos(yawRadVis), 0, -Math.sin(yawRadVis)).normalize();
+      const dragDir = new THREE.Vector3(Math.cos(yawRadVis), 0, Math.sin(yawRadVis)).normalize();
       const lenDrag = Math.max(0.30, Math.min(1.65, aeroResult.totalDrag * 0.00055));
       vecGroup.add(new THREE.ArrowHelper(dragDir, new THREE.Vector3(2.42, 0.78, 0), lenDrag, 0xEF4444, 0.17, 0.10));
 

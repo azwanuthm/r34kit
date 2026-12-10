@@ -378,7 +378,10 @@
         <!-- 3. Kad Gelap Pecahan Daya & Dinamik (Gaya aero-ebon!) -->
         <div class="p-3 rounded-xl bg-slate-900 text-slate-100 space-y-1.5 text-[11px]">
           <div class="flex items-center justify-between pb-1.5 mb-1 border-b border-slate-800">
-            <span class="font-bold text-white">Pecahan Daya &amp; Dinamik</span>
+            <div class="flex items-center gap-1.5">
+              <span class="font-bold text-white">Pecahan Daya &amp; Dinamik</span>
+              <span id="trail-brake-pill" class="hidden px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 text-[9px] font-mono font-semibold">Sisi 0.65G</span>
+            </div>
             <span id="dyn-badge" class="px-2 py-0.5 rounded-full text-[9.5px] font-bold bg-emerald-500/20 text-emerald-300">STABIL</span>
           </div>
           <div class="flex justify-between">
@@ -400,6 +403,10 @@
           <div class="flex justify-between">
             <span class="text-slate-400">Tayar Kritikal (MF 5.2)</span>
             <span id="d-tire" class="font-mono font-semibold text-cyan-300">FR: 68% (5.1 kN)</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-slate-400">Segi Tiga Aliran (&psi;<sub>f</sub> / &psi;<sub>r</sub>)</span>
+            <span id="d-yaw" class="font-mono font-semibold text-sky-300">+2.4° / +3.4°</span>
           </div>
           <div class="flex justify-between">
             <span class="text-slate-400">h<sub>f</sub> / h<sub>r</sub> Dinamik</span>
@@ -501,6 +508,11 @@
         <p><strong class="text-slate-900">Tab 2 (CFD):</strong> Laraskan kelajuan terowong angin, eksport fail <strong>.STEP Multi-Body</strong>, atau muat turun <strong>Laporan Lengkap &amp; Verifikasi Fizik (.html)</strong> yang menghuraikan semua persamaan matematik di sebalik enjin ini.</p>
         <p><strong class="text-slate-900">Tab 3 (Casis):</strong> Tala kekakuan spring (Hz), Bar Anti-Oleng (ARB/LLTD), Imbangan Brek, dan agihan tork ATTESA AWD untuk menyokong beban aerodinamik anda.</p>
         <p><strong class="text-slate-900">Tab 4 (Dinamik):</strong> Uji kereta anda pada 4 manuver berpandu! Di tab ini, kamera bertukar ke sudut <em>Chase-Iso</em> (cuba juga pandangan <strong>Atas</strong>), laluan bermula tepat dari <strong>CoG</strong>, dan siluet hologram <strong>Ghost Car</strong> (boleh ditogol di bar atas) menunjukkan posisi ramalan serta <strong>Sudut Gelincir Badan (&beta;)</strong>: <em>Understeer</em> melebar keluar garisan kelabu, manakala <em>Spin-Out</em> meluncur tangen keluar sambil casis berpusing ke dalam!</p>
+        <div class="p-3 rounded-xl bg-blue-50/80 border border-blue-200 space-y-1.5 mt-2">
+          <div class="font-bold text-blue-900">Membayangkan Daya-G (0.65G Trail-Braking) &amp; Aero Spin-Out</div>
+          <p><strong class="text-slate-800">Apa rasa 0.65G sisi?</strong> Bagi pemandu seberat 70 kg, 0.65G bersamaan tolakan sisi seberat <strong>45.5 kgf</strong> (seperti memikul guni beras 45 kg pada bahu) sambil dihumban ke hadapan dengan brek 1.4G (98 kgf). Sebagai perbandingan, mengambil bulatan jalanan dengan laju hanya ~0.35–0.45G, manakala 0.65G pada 165 km/j membentuk jejari <strong>R ≈ 329 m</strong> (~3× panjang padang bola).</p>
+          <p><strong class="text-slate-800">Kenapa jentera F1/GT3 mudah Spin-Out bila ekor terlepas?</strong> Melalui <em>Segi Tiga Halaju</em>, apabila badan menyenget pada sudut gelincir &beta;, aliran udara lintang (&psi;<sub>r</sub>) menghentam sisi <em>diffuser</em> dan <em>endplate</em> sayap belakang—menyebabkan <em>venturi unsealing</em> yang meruntuhkan <em>downforce</em> belakang lebih cepat daripada hadapan lalu melonjakkan CoP ke hadapan CoG!</p>
+        </div>
       </div>
     </div>
   </div>

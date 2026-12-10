@@ -1,4 +1,4 @@
-// Enjin Fizik Kuasi-3D Berganding v12 — 5 Bidang In Tandem + Amaran Kontekstual + Naratif Sebab-Akibat (BNR34 GT3)
+// Enjin Fizik Kuasi-3D Berganding v13 — 5 Bidang In Tandem + Amaran Kontekstual + Naratif Sebab-Akibat (BNR34 GT3)
 import { CAR_SPECS, WING_PROFILES } from './presets.js';
 
 const RHO = 1.225;  // kg/m^3 (aras laut, 15°C)
@@ -163,14 +163,45 @@ export function pacejkaTireProps(Fz_raw) {
   return { Fz, muX, muY, FxMax, FyMax, C_alpha };
 }
 
-function evaluateAeroAtState(p, V, hf_mm, hr_mm, rollSealEff = 1.0) {
+function evaluateAeroAtState(p, V, hf_mm, hr_mm, rollSealEff = 1.0, yawCtx = null) {
   const q = 0.5 * RHO * V * V;
   const A_ref = CAR_SPECS.frontalArea_m2;
   const WB = CAR_SPECS.wheelbase_mm / 1000;
-  const yawRad = (p.yawDeg * Math.PI) / 180;
-  const cosYaw = Math.cos(yawRad);
-  const yawDragFactor = 1 + 0.35 * Math.pow(Math.sin(yawRad), 2) * 4.5;
-  const yawLossFactor = Math.max(0.75, cosYaw * cosYaw);
+
+  // Segi Tiga Halaju Tempatan (Velocity Triangle):
+  // Dalam Mod Terowong Angin (yawCtx === null), semua stesen menerima sudut angin sisi p.yawDeg.
+  // Semasa membelok (Tab 3/4 Lelaran ke-2), hadapan menerima psiFrontDeg dan belakang menerima psiRearDeg!
+  const psiFrontDeg = clamp(yawCtx ? yawCtx.psiFrontDeg : p.yawDeg, -45, 45);
+  const psiCogDeg = clamp(yawCtx ? yawCtx.psiCogDeg : p.yawDeg, -45, 45);
+  const psiRearDeg = clamp(yawCtx ? yawCtx.psiRearDeg : p.yawDeg, -45, 45);
+
+  const absPsiF = Math.abs(psiFrontDeg);
+  const absPsiC = Math.abs(psiCogDeg);
+  const absPsiR = Math.abs(psiRearDeg);
+
+  const psiFRad = (absPsiF * Math.PI) / 180;
+  const psiCRad = (absPsiC * Math.PI) / 180;
+  const psiRRad = (absPsiR * Math.PI) / 180;
+
+  // Kepekaan Yaw Tak Simetri (Asymmetric Yaw Sensitivity — Fizik Sebenar GT3 / F1):
+  // 1) Front Splitter/Canards: kehilangan sederhana akibat aliran lintang (masih mengekalkan sebahagian sedutan)
+  const frontYawLoss = Math.max(0.55, Math.pow(Math.cos(psiFRad), 1.6));
+  const frontYawDragFactor = 1 + 0.35 * Math.pow(Math.sin(psiFRad), 2) * 4.5;
+
+  // 2) Badan Asas: seretan bentuk meningkat dengan sudut gelincir di CoG
+  const bodyYawDragFactor = 1 + 0.38 * Math.pow(Math.sin(psiCRad), 2) * 4.8;
+
+  // 3) Rear Diffuser Venturi Unsealing: apabila |psiRear| melepasi ~8°-14°, udara luar menerobos masuk
+  //    ke dalam terowong diffuser & menurunkan sudut stall efektif sehingga -3.5° (ternormal = 1.000 pada 0°!)
+  const diffSigNorm = sigmoid(-(absPsiR - 14.5) / 3.4) / sigmoid(14.5 / 3.4);
+  const rearDiffuserUnsealEff = 0.30 + 0.70 * clamp(diffSigNorm, 0, 1);
+  const rearDiffuserStallDropDeg = 3.5 * smoothstep(5.0, 22.0, absPsiR);
+
+  // 4) Rear Wing Crossflow & Endplate Stall: kehilangan C_L lebih tajam & seretan sisi meningkat
+  const wingSigNorm = sigmoid(-(absPsiR - 15.0) / 3.6) / sigmoid(15.0 / 3.6);
+  const rearWingYawEff = Math.max(0.28, Math.pow(Math.cos(psiRRad), 2) * (0.58 + 0.42 * clamp(wingSigNorm, 0, 1)));
+  const rearEndplateYawSeal = 0.55 + 0.45 * clamp(wingSigNorm, 0, 1);
+  const rearYawDragFactor = 1 + 0.42 * Math.pow(Math.sin(psiRRad), 2) * 5.2;
 
   const hf = hf_mm / 1000;
   const hr = hr_mm / 1000;
@@ -179,7 +210,7 @@ function evaluateAeroAtState(p, V, hf_mm, hr_mm, rollSealEff = 1.0) {
 
   const bodyCdf = CAR_SPECS.baseCdf * (1 - 0.15 * Math.max(0, rakeDeg));
   const F_df_body = q * A_ref * bodyCdf;
-  const F_drag_body_form = q * A_ref * CAR_SPECS.baseCdForm * yawDragFactor;
+  const F_drag_body_form = q * A_ref * CAR_SPECS.baseCdForm * bodyYawDragFactor;
   const F_drag_body_friction = q * A_ref * CAR_SPECS.baseCdFriction;
   const F_drag_body_cooling = q * A_ref * CAR_SPECS.baseCdCooling;
   const F_drag_body = F_drag_body_form + F_drag_body_friction + F_drag_body_cooling;
@@ -201,11 +232,11 @@ function evaluateAeroAtState(p, V, hf_mm, hr_mm, rollSealEff = 1.0) {
     const geFactor = (1.0 + 0.72 / (0.28 + hRatio * 2.2)) * chokeEff;
     const rakeBoost = 1 + clamp(rakeDeg, -0.5, 2.0) * 0.08;
     const A_spl_eff = L_spl * W_spl * 1.48;
-    const cl_spl = 1.28 * geFactor * rakeBoost * frontWheelWakeEff * yawLossFactor * (0.5 + 0.5 * rollSealEff);
+    const cl_spl = 1.28 * geFactor * rakeBoost * frontWheelWakeEff * frontYawLoss * (0.5 + 0.5 * rollSealEff);
     const cd_spl = 0.055 + 0.075 * (L_spl / 0.18) + 0.14 * chokeSeverity;
 
     F_df_splitter = q * A_spl_eff * cl_spl;
-    F_drag_splitter = q * A_spl_eff * cd_spl * yawDragFactor;
+    F_drag_splitter = q * A_spl_eff * cd_spl * frontYawDragFactor;
     splitterCpPeak = -clamp(0.48 * geFactor * (L_spl / 0.12), 0.15, 2.2);
   }
 
@@ -213,10 +244,10 @@ function evaluateAeroAtState(p, V, hf_mm, hr_mm, rollSealEff = 1.0) {
   let F_drag_canards = 0;
   if (p.canards > 0) {
     const A_canard = p.canards === 1 ? 0.078 : 0.138;
-    const cl_can = (p.canards === 1 ? 1.42 : 1.32) * yawLossFactor;
+    const cl_can = (p.canards === 1 ? 1.42 : 1.32) * frontYawLoss;
     const cd_can = p.canards === 1 ? 0.22 : 0.26;
     F_df_canards = q * A_canard * cl_can;
-    F_drag_canards = q * A_canard * cd_can * yawDragFactor;
+    F_drag_canards = q * A_canard * cd_can * frontYawDragFactor;
   }
 
   let F_df_wing = 0;
@@ -267,7 +298,7 @@ function evaluateAeroAtState(p, V, hf_mm, hr_mm, rollSealEff = 1.0) {
     const N = 16;
     const dy = span / N;
     const wakeDepth = clamp(0.24 - (p.wingHeight - 120) / 1000, 0.06, 0.24);
-    const epSeal = p.endplateSize === 'L' ? 0.86 : p.endplateSize === 'M' ? 0.76 : 0.64;
+    const epSeal = (p.endplateSize === 'L' ? 0.86 : p.endplateSize === 'M' ? 0.76 : 0.64) * rearEndplateYawSeal;
 
     let clWeightedSum = 0;
     let cdWeightedSum = 0;
@@ -280,9 +311,9 @@ function evaluateAeroAtState(p, V, hf_mm, hr_mm, rollSealEff = 1.0) {
       const qRatio = 1.0 - wakeDepth * Math.exp(-Math.pow(rAbs / 0.42, 2));
       const tipFactor = 1.0 - (1.0 - epSeal) * Math.pow(rAbs, 4);
 
-      const cl_i = Math.max(-0.1, cl_base * tipFactor * yawLossFactor);
+      const cl_i = Math.max(-0.1, cl_base * tipFactor * rearWingYawEff);
       const cdi_i = (cl_i * cl_i) / (Math.PI * eOswald * AR_eff);
-      const cd_i = (prof.cd0 * reFactor + cdi_i + cd_stall + cd_ep) * yawDragFactor;
+      const cd_i = (prof.cd0 * reFactor + cdi_i + cd_stall + cd_ep) * rearYawDragFactor;
 
       const dF = q * qRatio * (chord * dy) * cl_i;
       const dD = q * qRatio * (chord * dy) * cd_i;
@@ -334,20 +365,20 @@ function evaluateAeroAtState(p, V, hf_mm, hr_mm, rollSealEff = 1.0) {
       : 0.95;
 
     diffuserGroundSeal = 0.55 + 0.45 * sigmoid(-(hr_mm - 110.0) / 8.5);
-    const thetaStall = 13.0 + p.diffuserStrakes * 0.22 + wingUpwashBoost * 8.0;
+    const thetaStall = 13.0 + p.diffuserStrakes * 0.22 + wingUpwashBoost * 8.0 - rearDiffuserStallDropDeg;
     const flowAttachedEff = 0.28 + 0.72 * sigmoid(-(thetaDeg - (thetaStall + 0.5)) / 1.45);
     if (thetaDeg > thetaStall) diffuserStalled = true;
 
     const floorChoke = 0.65 + 0.35 * chokeEff;
     const rakeUnderbody = 1 + clamp(rakeDeg, -0.5, 2.2) * 0.13;
 
-    const cp_attached_ref = cp_ideal * strakeEff * diffuserGroundSeal * (1 + wingUpwashBoost) * rakeUnderbody * yawLossFactor;
+    const cp_attached_ref = cp_ideal * strakeEff * diffuserGroundSeal * (1 + wingUpwashBoost) * rakeUnderbody * rearDiffuserUnsealEff;
     const cp_eff = cp_attached_ref * flowAttachedEff * floorChoke * rollSealEff;
     const A_diff_eff = L_diff * W_diff * 1.55;
 
     F_df_diffuser = q * A_diff_eff * cp_eff * 0.62;
     const sepLoss = clamp(1.0 - flowAttachedEff, 0.0, 0.72);
-    const cd_diff = (0.040 * cp_attached_ref + 0.004 * p.diffuserStrakes + 0.16 * sepLoss + 0.08 * chokeSeverity) * yawDragFactor;
+    const cd_diff = (0.040 * cp_attached_ref + 0.004 * p.diffuserStrakes + 0.16 * sepLoss + 0.08 * chokeSeverity + 0.09 * (1 - rearDiffuserUnsealEff)) * rearYawDragFactor;
     F_drag_diffuser = q * A_diff_eff * cd_diff;
     diffuserCpPeak = -clamp(cp_eff * 1.35, 0.1, 1.9);
   }
@@ -468,6 +499,11 @@ function evaluateAeroAtState(p, V, hf_mm, hr_mm, rollSealEff = 1.0) {
     upperSharePct,
     underbodyLD,
     upperLD,
+    psiFrontDeg,
+    psiCogDeg,
+    psiRearDeg,
+    rearDiffuserUnsealEff,
+    rearWingYawEff,
     components: {
       body: { df: F_df_body, drag: F_drag_body, dragForm: F_drag_body_form, dragFriction: F_drag_body_friction, dragCooling: F_drag_body_cooling, x: x_body },
       splitter: { df: F_df_splitter, drag: F_drag_splitter, x: x_spl, choked: splitterChoked, cpPeak: splitterCpPeak, wheelWakeEff: frontWheelWakeEff },
@@ -478,7 +514,7 @@ function evaluateAeroAtState(p, V, hf_mm, hr_mm, rollSealEff = 1.0) {
   };
 }
 
-function solveSteadyAeroState(p, speedKmh, brakingG = 0, rollSealEff = 1.0) {
+function solveSteadyAeroState(p, speedKmh, brakingG = 0, rollSealEff = 1.0, yawCtx = null) {
   const V = speedKmh / 3.6;
   const susp = computeSuspensionAndRoll(p);
   const WB = CAR_SPECS.wheelbase_mm / 1000;
@@ -490,7 +526,7 @@ function solveSteadyAeroState(p, speedKmh, brakingG = 0, rollSealEff = 1.0) {
   let hfMinReached = hf_dyn;
 
   for (let i = 0; i < 7; i++) {
-    aero = evaluateAeroAtState(p, V, hf_dyn, hr_dyn, rollSealEff);
+    aero = evaluateAeroAtState(p, V, hf_dyn, hr_dyn, rollSealEff, yawCtx);
     const squatFront_mm = ((aero.F_df_front + brakeTransferN) / susp.kFrontAxle_Nm) * 1000;
     const squatRear_mm = ((aero.F_df_rear - brakeTransferN) / susp.kRearAxle_Nm) * 1000;
 
@@ -501,7 +537,7 @@ function solveSteadyAeroState(p, speedKmh, brakingG = 0, rollSealEff = 1.0) {
     hf_dyn = 0.5 * hf_dyn + 0.5 * next_hf;
     hr_dyn = 0.5 * hr_dyn + 0.5 * next_hr;
   }
-  aero = evaluateAeroAtState(p, V, hf_dyn, hr_dyn, rollSealEff);
+  aero = evaluateAeroAtState(p, V, hf_dyn, hr_dyn, rollSealEff, yawCtx);
 
   return {
     ...aero,
@@ -774,24 +810,103 @@ export function solveCarAero(rawParams, options = {}) {
   const weightN = CAR_SPECS.mass_kg * G;
   const isWindTunnel = Boolean(options.isWindTunnel);
 
-  // 1. Keadaan Operasi Semasa:
-  //    - Dalam Mod Terowong Angin (Tab 1 & 2): kereta tegak lurus (curRollSeal = 1.0, tiada olengan halimunan).
-  //    - Dalam Mod Casis/Dinamik (Tab 3 & 4): kesan olengan casis (roll seal loss) aktif mengikut maneuverAyG.
+  // 1. Keadaan Operasi Semasa (Lelaran 1: Aero Asas):
+  //    - Dalam Mod Terowong Angin (Tab 1 & 2): kereta tegak lurus (curRollSeal = 1.0, tiada suap balik selekoh).
+  //    - Dalam Mod Casis/Dinamik (Tab 3 & 4): kesan olengan casis & Segi Tiga Halaju (2-Lelaran) aktif!
   const suspPreview = computeSuspensionAndRoll(p);
   const curRollDeg = isWindTunnel ? 0.0 : suspPreview.rollDegPerG * p.maneuverAyG;
   const curRollSeal = (!isWindTunnel && p.maneuverAyG > 0.05)
     ? clamp(1.0 - 0.042 * Math.pow(curRollDeg, 1.25), 0.72, 1.0)
     : 1.0;
 
-  const cur = solveSteadyAeroState(p, p.speedKmh, isWindTunnel ? 0.0 : p.brakingG, curRollSeal);
+  const curPass1 = solveSteadyAeroState(p, p.speedKmh, isWindTunnel ? 0.0 : p.brakingG, curRollSeal, null);
+
+  // 2. Plot Gradien Bawah-Kemudi K_us(V) (60..300 km/j) & V_cross
+  //    Diselaraskan pada rujukan daya sisi yang SAMA (kusAyRef) supaya titik operasi sentiasa duduk tepat di atas lengkung!
+  const kusAyRef = (isWindTunnel || p.activeScenario === 'straight') ? 1.0 : Math.max(0.6, p.maneuverAyG);
+  const kusCurve = [];
+  let vCrossKmh = null;
+  let prevPt = null;
+  for (let spd = 60; spd <= 300; spd += 20) {
+    const pt = computeKusAtSpeed(p, spd, kusAyRef);
+    kusCurve.push({ speedKmh: spd, kus: Number(pt.kusDegPerG.toFixed(3)) });
+    if (prevPt && prevPt.kusDegPerG > 0 && pt.kusDegPerG <= 0 && vCrossKmh === null) {
+      const frac = prevPt.kusDegPerG / (prevPt.kusDegPerG - pt.kusDegPerG);
+      vCrossKmh = prevPt.speedKmh + frac * (pt.speedKmh - prevPt.speedKmh);
+    }
+    prevPt = pt;
+  }
+  const kusCurrent = computeKusAtSpeed(p, p.speedKmh, kusAyRef).kusDegPerG;
+
+  // 3. Gandingan 2-Lelaran Segi Tiga Halaju (Velocity Triangle) & Penilaian 4-Roda:
+  //    Lelaran 1 mendapatkan sudut gelincir β & kadar putaran yaw ω = V / R_act;
+  //    Lelaran 2 menyuap balik ψ_f & ψ_r ke dalam aero untuk menangkap runtuhan vakum diffuser & anjakan CoP!
+  const dynPass1 = evaluateFourWheelFriction(p, curPass1, kusCurrent);
+
+  let cur = curPass1;
+  let dynamics4W = dynPass1;
+  let aeroYaw = {
+    active: false,
+    psiFrontDeg: p.yawDeg,
+    psiCogDeg: p.yawDeg,
+    psiRearDeg: p.yawDeg,
+    omegaRadS: 0.0,
+    rearDiffuserUnsealEff: curPass1.rearDiffuserUnsealEff,
+    rearWingYawEff: curPass1.rearWingYawEff,
+    copShiftFromYawPct: 0.0,
+    rearDfLossPct: 0.0
+  };
+
+  if (!isWindTunnel && dynPass1.ayG > 0.05) {
+    const V = curPass1.speedMs;
+    const ayAct1 = Math.max(0.05, dynPass1.ayActualG) * G;
+    const R_act1 = (V * V) / ayAct1;
+    // Kadar putaran yaw mantap + tambahan fasa mula spin jika belakang sedang terlepas
+    const omegaSteady = V / Math.max(15, R_act1);
+    const omegaEff = omegaSteady * (1 + 0.75 * dynPass1.yawSpinRateCue);
+
+    const aSpl = 2.22; // jarak Front Splitter di hadapan CoG (m)
+    const bWing = 2.24; // jarak Rear Wing/Diffuser di belakang CoG (m)
+    const betaDeg = dynPass1.bodySlipAngleDeg;
+
+    const psiFrontDeg = clamp(p.yawDeg + betaDeg - (Math.atan((omegaEff * aSpl) / Math.max(5, V)) * 180) / Math.PI, -45, 45);
+    const psiCogDeg = clamp(p.yawDeg + betaDeg, -45, 45);
+    const psiRearDeg = clamp(p.yawDeg + betaDeg + (Math.atan((omegaEff * bWing) / Math.max(5, V)) * 180) / Math.PI, -45, 45);
+
+    // Lelaran 2: Kemas kini daya aero dengan Segi Tiga Halaju & Unsealing Tak Simetri!
+    const curPass2 = solveSteadyAeroState(p, p.speedKmh, p.brakingG, curRollSeal, { psiFrontDeg, psiCogDeg, psiRearDeg });
+    const dynPass2 = evaluateFourWheelFriction(p, curPass2, kusCurrent);
+
+    const rearDfBase = Math.max(1, curPass1.components.diffuser.df + curPass1.components.wing.df);
+    const rearDfYaw = curPass2.components.diffuser.df + curPass2.components.wing.df;
+    const rearDfLossPct = clamp(((rearDfBase - rearDfYaw) / rearDfBase) * 100, 0, 80);
+    const copShiftFromYawPct = (curPass1.aeroBalanceValid && curPass2.aeroBalanceValid)
+      ? (curPass2.copFromFrontPct - curPass1.copFromFrontPct)
+      : 0.0;
+
+    cur = curPass2;
+    dynamics4W = dynPass2;
+    aeroYaw = {
+      active: true,
+      psiFrontDeg,
+      psiCogDeg,
+      psiRearDeg,
+      omegaRadS: omegaEff,
+      rearDiffuserUnsealEff: curPass2.rearDiffuserUnsealEff,
+      rearWingYawEff: curPass2.rearWingYawEff,
+      copShiftFromYawPct,
+      rearDfLossPct
+    };
+  }
+
   const porpoisingRisk = p.splitterLength > 30 && (cur.hf_dyn_mm < 36 || (cur.hfMinReached < 38 && p.speedKmh >= 220));
 
-  // 2. Semakan Proaktif Choking Zon Brek (1.4G @ 200 km/j)
+  // 4. Semakan Proaktif Choking Zon Brek (1.4G @ 200 km/j)
   const stBrakeCheck = solveSteadyAeroState(p, 200, 1.4, 1.0);
   const hf_brake_check_mm = stBrakeCheck.hf_dyn_mm;
   const brakingZoneChokeRisk = p.splitterLength > 30 && hf_brake_check_mm < 38.0;
 
-  // 3. Selekoh Perlahan (80 km/j)
+  // 5. Selekoh Perlahan (80 km/j)
   const st80 = solveSteadyAeroState(p, 80, 0, 1.0);
   const fnAvgHz = 0.5 * (cur.fnFrontHz + cur.fnRearHz);
   const bumpCoeff = p.trackSurface === 'bumpy' ? 0.088 : 0.025;
@@ -802,7 +917,7 @@ export function solveCarAero(rawParams, options = {}) {
   const lltdPen80 = Math.max(0.90, 1 - Math.max(0, Math.abs(cur.lltdFrontPct - 55.0) - 4) * 0.006);
   const corneringG80 = muEff80 * mechComplianceEff * lltdPen80 * (fzTotal80 / weightN);
 
-  // 4. Selekoh Laju (200 km/j) dengan Olengan Casis & Pacejka MF 5.2
+  // 6. Selekoh Laju (200 km/j) dengan Olengan Casis & Pacejka MF 5.2
   let aLat200 = 1.5;
   let rollDeg200 = 0.0;
   let rollSealEff200 = 1.0;
@@ -831,7 +946,7 @@ export function solveCarAero(rawParams, options = {}) {
   }
   const corneringG200 = aLat200;
 
-  // 5. Anjakan CoP (ΔCoP)
+  // 7. Anjakan CoP (ΔCoP)
   const deltaCopPct = (cur.aeroBalanceValid && st80.aeroBalanceValid)
     ? (cur.copFromFrontPct - st80.copFromFrontPct)
     : 0.0;
@@ -841,26 +956,6 @@ export function solveCarAero(rawParams, options = {}) {
     : absDeltaCop > 3.5
     ? 'Sensitif Pitch'
     : 'Platform Stabil';
-
-  // 6. Plot Gradien Bawah-Kemudi K_us(V) (60..300 km/j) & V_cross
-  //    Diselaraskan pada rujukan daya sisi yang SAMA (kusAyRef) supaya titik operasi sentiasa duduk tepat di atas lengkung!
-  const kusAyRef = (isWindTunnel || p.activeScenario === 'straight') ? 1.0 : Math.max(0.6, p.maneuverAyG);
-  const kusCurve = [];
-  let vCrossKmh = null;
-  let prevPt = null;
-  for (let spd = 60; spd <= 300; spd += 20) {
-    const pt = computeKusAtSpeed(p, spd, kusAyRef);
-    kusCurve.push({ speedKmh: spd, kus: Number(pt.kusDegPerG.toFixed(3)) });
-    if (prevPt && prevPt.kusDegPerG > 0 && pt.kusDegPerG <= 0 && vCrossKmh === null) {
-      const frac = prevPt.kusDegPerG / (prevPt.kusDegPerG - pt.kusDegPerG);
-      vCrossKmh = prevPt.speedKmh + frac * (pt.speedKmh - prevPt.speedKmh);
-    }
-    prevPt = pt;
-  }
-  const kusCurrent = computeKusAtSpeed(p, p.speedKmh, kusAyRef).kusDegPerG;
-
-  // 7. Penilaian 4-Roda & Kinematik Manuver Berpandu
-  const dynamics4W = evaluateFourWheelFriction(p, cur, kusCurrent);
 
   // 8. Kelajuan Maksimum V_max
   const P_wheel = CAR_SPECS.enginePower_W * CAR_SPECS.drivetrainEff;
@@ -1059,6 +1154,15 @@ export function solveCarAero(rawParams, options = {}) {
     }
   }
 
+  if (aeroYaw.active && aeroYaw.rearDfLossPct >= 14.0) {
+    status = 'danger';
+    warnings.push({
+      level: 'danger',
+      title: `Runtuhan Aero Belakang Akibat Aliran Lintang (ψ_r = ${aeroYaw.psiRearDeg.toFixed(1)}°)`,
+      msg: `Segi tiga halaju menyebabkan downforce belakang merudum −${aeroYaw.rearDfLossPct.toFixed(0)}% (unsealing diffuser & stall endplate), menganjakkan CoP ke hadapan (${aeroYaw.copShiftFromYawPct.toFixed(1)}% WB) dan memburukkan spin-out!`
+    });
+  }
+
   if (p.drsActive) {
     warnings.push({
       level: 'info',
@@ -1081,14 +1185,14 @@ export function solveCarAero(rawParams, options = {}) {
     narrativeText = `Pada laluan lurus ${p.speedKmh} km/j, kit aero menjana ${(cur.totalDownforce / G).toFixed(0)} kgf daya tekan (${Math.round(cur.underbodySharePct)}% daripada lantai bawah) pada kos seretan ${cur.totalDrag.toFixed(0)} N (V_max ${vMaxKmh.toFixed(0)} km/j). Spring ${p.springFrontCorner}/${p.springRearCorner} N/mm mengekalkan h_f dinamik pada ${cur.hf_dyn_mm.toFixed(0)} mm manakala tork seretan mengangkat muncung sebanyak ${cur.dragPitchTransferN.toFixed(0)} N.`;
   } else if (p.activeScenario === 'braking') {
     const spinNote = dynamics4W.isSpinOut
-      ? ` Kedua-dua tayar belakang terkunci/tepu — Ghost Car menunjukkan CoG meluncur tangen keluar sementara casis berpusing ke dalam (β = +${dynamics4W.bodySlipAngleDeg.toFixed(0)}°)!`
+      ? ` Tayar belakang tepu & aliran lintang ψ_r=${aeroYaw.psiRearDeg.toFixed(0)}° meruntuhkan ${aeroYaw.rearDfLossPct.toFixed(0)}% downforce belakang — CoG meluncur tangen keluar sambil casis berpusing (β = +${dynamics4W.bodySlipAngleDeg.toFixed(0)}°)!`
       : ` Tetapan Brake Bias anda (${p.brakeBiasFront.toFixed(1)}% F) berada dalam status "${dynamics4W.brakeVerdict}" (β = ${dynamics4W.bodySlipAngleDeg >= 0 ? '+' : ''}${dynamics4W.bodySlipAngleDeg.toFixed(1)}°).`;
     narrativeText = `Semasa brek ${p.brakingG.toFixed(1)}G pada ${p.speedKmh} km/j, pemindahan berat memampatkan spring hadapan ${cur.squatFront_mm.toFixed(1)} mm (h_f = ${cur.hf_dyn_mm.toFixed(0)} mm) dan beban optimum brek beralih ke ${dynamics4W.optBrakeBiasPct.toFixed(0)}% depan.${spinNote}`;
   } else if (p.activeScenario === 'corner_exit') {
     narrativeText = `Keluar selekoh ${p.speedKmh} km/j pada ${p.throttlePct}% pendikit: downforce hadapan (${frontAeroN.toFixed(0)} N) membesarkan cengkaman tayar hadapan (FR: ${(dynamics4W.wheels.FR.Fz / 1000).toFixed(1)} kN), membolehkan ATTESA menyalur ${p.awdFrontPct}% tork ke hadapan. Tayar ${dynamics4W.criticalWheel.id} menggunakan ${Math.round(dynamics4W.criticalWheel.util * 100)}% bulatan geseran MF 5.2 (${dynamics4W.handlingState}).`;
   } else {
     const slipNote = dynamics4W.isSpinOut
-      ? ` Tayar belakang hilang cengkaman — CoG terbabas keluar secara tangen sementara casis berpusing (β = +${dynamics4W.bodySlipAngleDeg.toFixed(0)}°).`
+      ? ` Tayar belakang hilang cengkaman & aliran lintang ψ_r=${aeroYaw.psiRearDeg.toFixed(0)}° memotong ${aeroYaw.rearDfLossPct.toFixed(0)}% downforce belakang — CoG terbabas tangen keluar sambil casis berpusing (β = +${dynamics4W.bodySlipAngleDeg.toFixed(0)}°).`
       : dynamics4W.regime === 'understeer_plow'
       ? ` Tayar hadapan tepu (${Math.round(dynamics4W.frontUtilMax * 100)}%) — Ghost Car melebar keluar dari garisan sasaran kelabu.`
       : ` Casis mengoleng ${dynamics4W.rollAngleDeg.toFixed(2)}° (β = ${dynamics4W.bodySlipAngleDeg >= 0 ? '+' : ''}${dynamics4W.bodySlipAngleDeg.toFixed(1)}°) dengan tayar ${dynamics4W.criticalWheel.id} pada ${Math.round(dynamics4W.criticalWheel.util * 100)}% had.`;
@@ -1123,6 +1227,7 @@ export function solveCarAero(rawParams, options = {}) {
     kusAyRef,
     vCrossKmh,
     dynamics4W,
+    aeroYaw,
     narrativeText,
     status,
     balanceVerdict,

@@ -209,6 +209,16 @@ function syncInputsFromState() {
 }
 
 let lastResult = null;
+let rafPending = false;
+
+function scheduleUpdate() {
+  if (rafPending) return;
+  rafPending = true;
+  requestAnimationFrame(() => {
+    rafPending = false;
+    updateAll();
+  });
+}
 
 function updateAll() {
   const isWindTunnel = (activeTab === 'kit' || activeTab === 'cfd');
@@ -260,6 +270,25 @@ function updateAll() {
   dTire.textContent = `${cw.id}: ${Math.round(cw.util * 100)}%${cw.util >= 1.35 ? ' KUNCI' : ''} (${(cw.Fz / 1000).toFixed(1)} kN)`;
   dTire.className = `font-mono font-semibold ${cw.saturated ? 'text-rose-400' : cw.util >= 0.8 ? 'text-amber-300' : 'text-cyan-300'}`;
   document.getElementById('d-rh').textContent = `${res.hf_dyn_mm.toFixed(0)} / ${res.hr_dyn_mm.toFixed(0)} mm (Rake ${res.rakeDeg.toFixed(1)}°)`;
+
+  // Lencana Sisi 0.65G (Trail-Braking) & Bacaan Segi Tiga Halaju (ψ_f / ψ_r)
+  const tbPill = document.getElementById('trail-brake-pill');
+  if (tbPill) {
+    tbPill.classList.toggle('hidden', p.activeScenario !== 'braking');
+    tbPill.textContent = `Sisi ${p.maneuverAyG.toFixed(2)}G`;
+  }
+  const dYaw = document.getElementById('d-yaw');
+  if (dYaw) {
+    const ayw = res.aeroYaw;
+    if (ayw && ayw.active) {
+      const lossTag = ayw.rearDfLossPct >= 5 ? ` (−${ayw.rearDfLossPct.toFixed(0)}% DF Blkg)` : '';
+      dYaw.textContent = `${ayw.psiFrontDeg >= 0 ? '+' : ''}${ayw.psiFrontDeg.toFixed(1)}° / ${ayw.psiRearDeg >= 0 ? '+' : ''}${ayw.psiRearDeg.toFixed(1)}°${lossTag}`;
+      dYaw.className = `font-mono font-semibold ${ayw.rearDfLossPct >= 14 ? 'text-rose-400' : ayw.rearDfLossPct >= 5 ? 'text-amber-300' : 'text-sky-300'}`;
+    } else {
+      dYaw.textContent = `${p.yawDeg >= 0 ? '+' : ''}${p.yawDeg.toFixed(1)}° (Lurus)`;
+      dYaw.className = 'font-mono font-semibold text-slate-300';
+    }
+  }
 
   // Kotak Naratif Sebab-Akibat di Tab 4
   const narBox = document.getElementById('narrative-box');
@@ -429,7 +458,7 @@ function bindSlider(id, key, isFloat = false) {
     }
     state = enforceConstraints(state);
     renderPresetButtons();
-    updateAll();
+    scheduleUpdate();
   };
 }
 
@@ -459,7 +488,7 @@ document.getElementById('inp-dynSecond').oninput = (e) => {
   else if (state.activeScenario === 'corner_exit' || state.activeScenario === 'straight') state.throttlePct = Math.round(val);
   else state.maneuverAyG = val;
   state = enforceConstraints(state);
-  updateAll();
+  scheduleUpdate();
 };
 
 document.getElementById('sel-wingProfile').onchange = (e) => {
