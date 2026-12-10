@@ -1,4 +1,4 @@
-// Penjana Graf SVG Vektor 2D v9 (Profil Cp, Trade-Off, Kus(V) & Bulatan Geseran 4 Tayar Bersih Tanpa Pertindihan)
+// Penjana Graf SVG Vektor 2D v12 (Profil Cp, Trade-Off, Kus(V) & Bulatan Geseran 4 Tayar Bersih Tanpa Pertindihan)
 
 export function renderCpProfileSVG(cpProfile, refCpProfile, isDiffuserStalled) {
   const W = 280, H = 122;
@@ -83,7 +83,15 @@ export function renderKusCurveSVG(kusCurve, refKusCurve, currentRes) {
   const padL = 34, padR = 10, padT = 16, padB = 22;
   const plotW = W - padL - padR, plotH = H - padT - padB;
 
-  const kMax = 0.85, kMin = -0.55;
+  const allK = [
+    ...kusCurve.map((pt) => pt.kus),
+    currentRes.kusCurrent,
+    ...(refKusCurve ? refKusCurve.map((pt) => pt.kus) : [])
+  ];
+  const peakK = Math.max(0.75, ...allK);
+  const lowK = Math.min(-0.45, ...allK);
+  const kMax = Math.max(0.85, Math.ceil((peakK + 0.12) * 5) / 5);
+  const kMin = Math.min(-0.55, Math.floor((lowK - 0.10) * 5) / 5);
   const xMap = (v) => padL + ((Math.max(60, Math.min(300, v)) - 60) / 240) * plotW;
   const yMap = (k) => padT + ((kMax - Math.max(kMin, Math.min(kMax, k))) / (kMax - kMin)) * plotH;
 
@@ -106,22 +114,22 @@ export function renderKusCurveSVG(kusCurve, refKusCurve, currentRes) {
     <rect x="${padL}" y="${yZero.toFixed(1)}" width="${plotW}" height="${(padT + plotH - yZero).toFixed(1)}" fill="rgba(239,68,68,0.08)"/>
     <rect x="${padL}" y="${padT}" width="${plotW}" height="${(yZero - padT).toFixed(1)}" fill="rgba(16,185,129,0.06)"/>
     <line x1="${padL}" y1="${yZero.toFixed(1)}" x2="${W - padR}" y2="${yZero.toFixed(1)}" stroke="#475569" stroke-dasharray="4,2" stroke-width="1.2"/>
-    <line x1="${padL}" y1="${yMap(0.5).toFixed(1)}" x2="${W - padR}" y2="${yMap(0.5).toFixed(1)}" stroke="#E2E8F0" stroke-width="1"/>
-    <line x1="${padL}" y1="${yMap(-0.4).toFixed(1)}" x2="${W - padR}" y2="${yMap(-0.4).toFixed(1)}" stroke="#E2E8F0" stroke-width="1"/>
+    <line x1="${padL}" y1="${yMap(kMax * 0.75).toFixed(1)}" x2="${W - padR}" y2="${yMap(kMax * 0.75).toFixed(1)}" stroke="#E2E8F0" stroke-width="1"/>
+    <line x1="${padL}" y1="${yMap(kMin * 0.75).toFixed(1)}" x2="${W - padR}" y2="${yMap(kMin * 0.75).toFixed(1)}" stroke="#E2E8F0" stroke-width="1"/>
     ${refPath ? `<path d="${refPath}" fill="none" stroke="#9333EA" stroke-width="1.4" stroke-dasharray="4,2"/>` : ''}
     <path d="${mainPath}" fill="none" stroke="${lineCol}" stroke-width="2.1" stroke-linecap="round"/>
     ${crossBadge}
     <circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="4.5" fill="${lineCol}" stroke="#FFFFFF" stroke-width="1.5"/>
-    <text x="${padL - 4}" y="${yMap(0.5) + 3}" text-anchor="end" font-size="8" fill="#64748B">+0.5</text>
-    <text x="${padL - 4}" y="${yZero + 3}" text-anchor="end" font-size="8" font-weight="700" fill="#334155">0.0</text>
-    <text x="${padL - 4}" y="${yMap(-0.4) + 3}" text-anchor="end" font-size="8" fill="#64748B">-0.4</text>
+    <text x="${padL - 4}" y="${(yMap(kMax * 0.75) + 3).toFixed(1)}" text-anchor="end" font-size="8" fill="#64748B">+${(kMax * 0.75).toFixed(1)}</text>
+    <text x="${padL - 4}" y="${(yZero + 3).toFixed(1)}" text-anchor="end" font-size="8" font-weight="700" fill="#334155">0.0</text>
+    <text x="${padL - 4}" y="${(yMap(kMin * 0.75) + 3).toFixed(1)}" text-anchor="end" font-size="8" fill="#64748B">${(kMin * 0.75).toFixed(1)}</text>
     <text x="${padL + 4}" y="${padT + 9}" font-size="7.5" font-weight="600" fill="#059669">Understeer (+)</text>
     <text x="${padL + 4}" y="${padT + plotH - 3}" font-size="7.5" font-weight="600" fill="#DC2626">Oversteer (−)</text>
     <text x="${xMap(60)}" y="${H - 6}" text-anchor="start" font-size="8" fill="#64748B">60</text>
     <text x="${xMap(180)}" y="${H - 6}" text-anchor="middle" font-size="8" fill="#64748B">180</text>
     <text x="${xMap(300)}" y="${H - 6}" text-anchor="end" font-size="8" fill="#64748B">300 km/j</text>
-    <text x="${W - padR}" y="11" text-anchor="end" font-size="8.3" font-weight="700" fill="${lineCol}">
-      K_us: ${currentRes.kusCurrent >= 0 ? '+' : ''}${currentRes.kusCurrent.toFixed(2)} °/g
+    <text x="${W - padR}" y="11" text-anchor="end" font-size="8.1" font-weight="700" fill="${lineCol}">
+      K_us @ ${(currentRes.kusAyRef ?? 1.0).toFixed(2)}G: ${currentRes.kusCurrent >= 0 ? '+' : ''}${currentRes.kusCurrent.toFixed(2)} °/g
     </text>
   </svg>`;
 }

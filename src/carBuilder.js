@@ -1,4 +1,4 @@
-// Pembina Geometri 3D Parametrik BNR34 GT3 v11 + Visualisasi Dinamik Pemanduan Kontekstual (Gaya aero-ebon)
+// Pembina Geometri 3D Parametrik BNR34 GT3 v12 + Visualisasi Dinamik Pemanduan Kontekstual (Gaya aero-ebon)
 import * as THREE from 'three';
 import { CAR_SPECS, WING_PROFILES } from './presets.js';
 
@@ -124,7 +124,7 @@ function addCalloutWithLeader(parent, anchorPos, labelPos, title, subtitle, acce
  * Membina Siluet Hologram "Ghost Car" Minimalis untuk Ramalan Posisi & Sudut Gelincir (β) di Tab 4.
  * Sengaja dibuat bersih tanpa garisan dalaman/jejari rim supaya tidak berserabut dengan kereta utama.
  */
-function buildGhostCarSilhouette(p, accentHex, xCoGLocal, clippingPlanes) {
+function buildGhostCarSilhouette(p, accentHex, xCoGLocal, clippingPlanes, visualSteerRad = 0, visualRollRad = 0, pitchRad = 0, hMid = 0.06) {
   const ghostRoot = new THREE.Group();
   const W = 1.84;
   const WB = CAR_SPECS.wheelbase_mm / 1000;
@@ -133,9 +133,16 @@ function buildGhostCarSilhouette(p, accentHex, xCoGLocal, clippingPlanes) {
   const wheelRadius = 0.335;
 
   // Offset dalaman supaya pusat putaran ghostRoot jatuh TEPAT pada CoG kereta!
-  const bodyWrap = new THREE.Group();
-  bodyWrap.position.set(-xCoGLocal, 0, 0);
-  ghostRoot.add(bodyWrap);
+  const carFrame = new THREE.Group();
+  carFrame.position.set(-xCoGLocal, 0, 0);
+  ghostRoot.add(carFrame);
+
+  // Jasad tersuspensi Ghost Car (ikut ride height, pitch & olengan roll casis!)
+  const sprungWrap = new THREE.Group();
+  sprungWrap.position.set(0, hMid, 0);
+  sprungWrap.rotation.z = pitchRad;
+  sprungWrap.rotation.x = visualRollRad;
+  carFrame.add(sprungWrap);
 
   const matHolo = new THREE.MeshStandardMaterial({
     color: accentHex,
@@ -159,21 +166,21 @@ function buildGhostCarSilhouette(p, accentHex, xCoGLocal, clippingPlanes) {
   const matHoloWheel = new THREE.MeshBasicMaterial({
     color: accentHex,
     transparent: true,
-    opacity: 0.34,
+    opacity: 0.42,
     depthWrite: false,
     clippingPlanes
   });
 
   // 1. Cangkerang Badan Ringkas BNR34
   const shellShape = new THREE.Shape();
-  shellShape.moveTo(-2.30, 0.14);
+  shellShape.moveTo(-2.30, 0.06);
   shellShape.lineTo(-2.34, 0.44);
   shellShape.lineTo(-2.22, 0.56);
   shellShape.lineTo(-1.02, 0.72);
   shellShape.lineTo(1.56, 0.75);
   shellShape.lineTo(2.26, 0.76);
   shellShape.lineTo(2.33, 0.60);
-  shellShape.lineTo(2.30, 0.14);
+  shellShape.lineTo(2.30, 0.08);
   shellShape.closePath();
 
   const shellW = W - 0.12;
@@ -181,7 +188,7 @@ function buildGhostCarSilhouette(p, accentHex, xCoGLocal, clippingPlanes) {
   shellGeo.translate(0, 0, -shellW / 2);
   const shellMesh = new THREE.Mesh(shellGeo, matHolo);
   shellMesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(shellGeo, 30), matHoloEdge));
-  bodyWrap.add(shellMesh);
+  sprungWrap.add(shellMesh);
 
   // 2. Siluet Kabin BNR34
   const cabW = W - 0.46;
@@ -195,7 +202,7 @@ function buildGhostCarSilhouette(p, accentHex, xCoGLocal, clippingPlanes) {
   cabGeo.translate(0, 0, -cabW / 2);
   const cabMesh = new THREE.Mesh(cabGeo, matHolo);
   cabMesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(cabGeo, 30), matHoloEdge));
-  bodyWrap.add(cabMesh);
+  sprungWrap.add(cabMesh);
 
   // 3. Siluet Sayap Belakang (jika dipasang)
   if (p.wingEnabled) {
@@ -205,21 +212,25 @@ function buildGhostCarSilhouette(p, accentHex, xCoGLocal, clippingPlanes) {
     const wingPlate = new THREE.Mesh(new THREE.BoxGeometry(chord, 0.035, span), matHolo);
     wingPlate.position.set(2.16, 0.78 + wingH, 0);
     wingPlate.add(new THREE.LineSegments(new THREE.EdgesGeometry(wingPlate.geometry, 25), matHoloEdge));
-    bodyWrap.add(wingPlate);
+    sprungWrap.add(wingPlate);
   }
 
-  // 4. Empat Silinder Roda Minimalis
+  // 4. Empat Silinder Roda Minimalis (Roda hadapan MEMBELOK mengikut sudut stereng visualSteerRad!)
   const wGeo = new THREE.CylinderGeometry(wheelRadius, wheelRadius, 0.27, 20);
   [
-    [xFrontAxle, wheelRadius,  W / 2 - 0.16],
-    [xFrontAxle, wheelRadius, -W / 2 + 0.16],
-    [xRearAxle,  wheelRadius,  W / 2 - 0.16],
-    [xRearAxle,  wheelRadius, -W / 2 + 0.16]
-  ].forEach(([wx, wy, wz]) => {
+    { x: xFrontAxle, z:  W / 2 - 0.16, front: true },
+    { x: xFrontAxle, z: -W / 2 + 0.16, front: true },
+    { x: xRearAxle,  z:  W / 2 - 0.16, front: false },
+    { x: xRearAxle,  z: -W / 2 + 0.16, front: false }
+  ].forEach(({ x, z, front }) => {
+    const wHolder = new THREE.Group();
+    wHolder.position.set(x, wheelRadius, z);
+    if (front) wHolder.rotation.y = visualSteerRad;
     const wm = new THREE.Mesh(wGeo, matHoloWheel);
     wm.rotation.x = Math.PI / 2;
-    wm.position.set(wx, wy, wz);
-    bodyWrap.add(wm);
+    wm.add(new THREE.LineSegments(new THREE.EdgesGeometry(wGeo, 35), matHoloEdge));
+    wHolder.add(wm);
+    carFrame.add(wHolder);
   });
 
   // 5. Titik CoG Hologram di pusat putaran ghostRoot
@@ -293,8 +304,9 @@ export function buildCarAssembly(aeroResult, vizOptions, clippingPlanes) {
     : 0;
 
   // Sudut belokan roda hadapan (ke kiri = +Z) apabila di Tab 4 Dinamik
+  // Skala 1.85x (had 26°) supaya sudut biasa kemas dan understeer berat jelas memulas roda hadapan ke kiri!
   const visualSteerRad = (isDynamicTab && dyn.ayG > 0.05)
-    ? Math.min(0.40, ((dyn.steerAngleDeg * Math.PI) / 180) * 2.2)
+    ? Math.min(0.46, ((dyn.steerAngleDeg * Math.PI) / 180) * 1.85)
     : 0;
 
   // Palet Warna Studio
@@ -875,10 +887,10 @@ export function buildCarAssembly(aeroResult, vizOptions, clippingPlanes) {
       const sGhost = 5.4; // Jarak ramalan Ghost Car (sifar pertindihan dengan muncung kereta utama!)
 
       if (dyn.ayG > 0.05) {
-        // 1. Garis Laluan Sasaran Kelabu (bermula tepat di xCoG) vs Laluan Sebenar CoG (mengikut cogCurvatureScale!)
-        // Dalam regim spin_out, cogCurvatureScale < 1.0 supaya CoG meluncur tangen KELUAR (jujur secara fizik!)
-        const baseCurv = 0.055 + Math.min(0.085, dyn.ayG * 0.048);
-        const actualCurv = Math.max(0.012, baseCurv * dyn.cogCurvatureScale);
+        // 1. Garis Laluan Sasaran Kelabu (bermula tepat di xCoG, berkadar terus dengan 1/R = a_y / V^2!)
+        //    vs Laluan Sebenar CoG (mengikut cogCurvatureScale berterusan tanpa lompatan!)
+        const baseCurv = Math.max(0.026, Math.min(0.165, 12.0 / Math.max(45, dyn.turnRadius_m)));
+        const actualCurv = Math.max(0.008, baseCurv * dyn.cogCurvatureScale);
 
         const targetPts = [];
         const actualPts = [];
@@ -925,13 +937,13 @@ export function buildCarAssembly(aeroResult, vizOptions, clippingPlanes) {
         const ghostYaw = tangentYaw + betaRad;
 
         if (showGhostCar) {
-          const ghostCar = buildGhostCarSilhouette(p, actualCol, xCoG, clippingPlanes);
+          const ghostCar = buildGhostCarSilhouette(p, actualCol, xCoG, clippingPlanes, visualSteerRad, visualRollRad, pitchRad, hMid);
           ghostCar.position.set(gx, 0.0, gz);
           ghostCar.rotation.y = ghostYaw;
           vecGroup.add(ghostCar);
 
-          // Jika |β| >= 4°, lukis garis haluan muncung (heading) vs vektor halaju CoG supaya sudut β jelas!
-          if (Math.abs(dyn.bodySlipAngleDeg) >= 4.0) {
+          // Lukis garis haluan muncung (heading) vs vektor halaju CoG apabila gelincir ketara (|β| >= 5°) atau spin_out!
+          if (Math.abs(dyn.bodySlipAngleDeg) >= 5.0 || dyn.isSpinOut) {
             const headDir = new THREE.Vector3(-Math.cos(ghostYaw), 0, Math.sin(ghostYaw));
             const velDir = new THREE.Vector3(-Math.cos(tangentYaw), 0, Math.sin(tangentYaw));
             // Vektor halaju CoG (Sian cerah) keluar dari CoG Ghost Car
@@ -963,7 +975,7 @@ export function buildCarAssembly(aeroResult, vizOptions, clippingPlanes) {
         vecGroup.add(new THREE.ArrowHelper(new THREE.Vector3(-1, 0, 0), new THREE.Vector3(xCoG - sMax + 0.2, 0.04, 0), 0.65, 0x2563EB, 0.28, 0.18));
 
         if (showGhostCar) {
-          const ghostCar = buildGhostCarSilhouette(p, 0x2563EB, xCoG, clippingPlanes);
+          const ghostCar = buildGhostCarSilhouette(p, 0x2563EB, xCoG, clippingPlanes, 0, 0, pitchRad, hMid);
           ghostCar.position.set(xCoG - sGhost, 0.0, 0);
           vecGroup.add(ghostCar);
         }
@@ -1021,8 +1033,8 @@ export function buildCarAssembly(aeroResult, vizOptions, clippingPlanes) {
         ? '#2563EB'
         : '#10B981';
       const rText = Number.isFinite(dyn.turnRadius_m) ? `R=${Math.round(dyn.turnRadius_m)}m` : 'LURUS';
-      const baseCurvLbl = 0.055 + Math.min(0.085, dyn.ayG * 0.048);
-      const actCurvLbl = Math.max(0.012, baseCurvLbl * dyn.cogCurvatureScale);
+      const baseCurvLbl = dyn.ayG > 0.05 ? Math.max(0.026, Math.min(0.165, 12.0 / Math.max(45, dyn.turnRadius_m))) : 0;
+      const actCurvLbl = Math.max(0.008, baseCurvLbl * dyn.cogCurvatureScale);
       const gxLbl = xCoG - 5.4;
       const gzLbl = dyn.ayG > 0.05 ? actCurvLbl * 5.4 * 5.4 : 0;
 
@@ -1031,7 +1043,7 @@ export function buildCarAssembly(aeroResult, vizOptions, clippingPlanes) {
         new THREE.Vector3(gxLbl, 1.15, gzLbl),
         new THREE.Vector3(gxLbl, 2.25, gzLbl + (dyn.ayG > 0.05 ? 0.65 : 0)),
         `RAMALAN: ${dyn.handlingState.toUpperCase()}`,
-        `${rText} · β ${dyn.bodySlipAngleDeg >= 0 ? '+' : ''}${dyn.bodySlipAngleDeg.toFixed(1)}° · K_us ${aeroResult.kusCurrent >= 0 ? '+' : ''}${aeroResult.kusCurrent.toFixed(2)}`,
+        `${rText} · β ${dyn.bodySlipAngleDeg >= 0 ? '+' : ''}${dyn.bodySlipAngleDeg.toFixed(1)}° · δ ${dyn.steerAngleDeg.toFixed(1)}°`,
         pathHex
       );
 

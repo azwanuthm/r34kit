@@ -305,7 +305,9 @@ export function exportLearningReportHTML(res) {
   const g4W = 820, g4H = 215, g4L = 56, g4R = 26, g4T = 32, g4B = 34;
   const g4PW = g4W - g4L - g4R, g4PH = g4H - g4T - g4B;
   const xK = (spd) => g4L + ((spd - 60) / 240) * g4PW;
-  const yK = (k) => g4T + ((0.85 - Math.max(-0.55, Math.min(0.85, k))) / 1.40) * g4PH;
+  const g4Max = Math.max(0.85, Math.ceil((Math.max(res.kusCurrent, ...res.kusCurve.map((pt) => pt.kus)) + 0.15) * 5) / 5);
+  const g4Min = -0.55;
+  const yK = (k) => g4T + ((g4Max - Math.max(g4Min, Math.min(g4Max, k))) / (g4Max - g4Min)) * g4PH;
   const yK0 = yK(0);
   const kusPath = res.kusCurve.map((pt, i) => `${i === 0 ? 'M' : 'L'}${xK(pt.speedKmh).toFixed(1)},${yK(pt.kus).toFixed(1)}`).join(' ');
   const kusStroke = res.kusCurrent < 0 ? '#dc2626' : '#059669';
@@ -603,7 +605,7 @@ export function exportLearningReportHTML(res) {
         <td>${w.Fy.toFixed(0)} N</td>
         <td>${w.Fx >= 0 ? '+' : ''}${w.Fx.toFixed(0)} N</td>
         <td style="min-width:110px;"><div class="micro-wrap"><div class="micro-bar" style="width:${pct}%;background:${w.saturated ? '#fecaca' : '#bfdbfe'}"></div><span>${Math.round(w.util * 100)}%</span></div></td>
-        <td>${w.saturated ? '<span class="tag-warn">TEPU / GELINCIR</span>' : '<span class="tag-ok">Cengkam</span>'}</td>
+        <td>${w.util >= 1.35 ? '<span class="tag-warn">KUNCI / LOCKUP</span>' : w.saturated ? '<span class="tag-warn">TEPU / GELINCIR</span>' : '<span class="tag-ok">Cengkam</span>'}</td>
       </tr>`;
     }).join('')}
   </table>
@@ -756,12 +758,12 @@ export function exportLearningReportHTML(res) {
   </table>
 
   <div class="study-box">
-    <p><strong>Ringkasan Model &amp; Limitasi (Kejujuran Kejuruteraan):</strong> Enjin Kuasi-3D Berganding v11 (Orkestra 5 Bidang) ini menggabungkan <strong>Pacejka MF 5.2 (4 Tayar)</strong>, <strong>ARB/LLTD</strong>, <strong>Brake Bias</strong>, dan <strong>ATTESA E-TS AWD</strong> di atas asas v7 yang menggabungkan <strong>16-Stesen Rear Wing</strong>, saluran <strong>1D Venturi Diffuser</strong> dengan susutan pemisahan beransur (<em>smooth sigmoid roll-off</em>), tork angguk seretan (<em>F<sub>drag</sub>·z<sub>drag</sub></em>), penalti olengan casis (<em>body roll seal loss</em>) semasa selekoh laju, semakan proaktif ketinggian zon brek (<em>h<sub>f,brek</sub></em>), serta 7-iterasi gandingan <strong>Aero–Suspensi</strong>. Berbanding ujian terowong angin fizikal atau CFD 3D RANS penuh, perbezaan sekitar <strong>10%–20%</strong> adalah normal kerana kesan pusaran tayar 3D penuh, ruang enjin, dan gelora tak mantap dipermudahkan dalam model analitikal masa nyata.</p>
+    <p><strong>Ringkasan Model &amp; Limitasi (Kejujuran Kejuruteraan):</strong> Enjin Kuasi-3D Berganding v12 (Orkestra 5 Bidang) ini menggabungkan <strong>Pacejka MF 5.2 (4 Tayar)</strong>, <strong>ARB/LLTD</strong>, <strong>Brake Bias</strong>, dan <strong>ATTESA E-TS AWD</strong> di atas asas v7 yang menggabungkan <strong>16-Stesen Rear Wing</strong>, saluran <strong>1D Venturi Diffuser</strong> dengan susutan pemisahan beransur (<em>smooth sigmoid roll-off</em>), tork angguk seretan (<em>F<sub>drag</sub>·z<sub>drag</sub></em>), penalti olengan casis (<em>body roll seal loss</em>) semasa selekoh laju, semakan proaktif ketinggian zon brek (<em>h<sub>f,brek</sub></em>), serta 7-iterasi gandingan <strong>Aero–Suspensi</strong>. Berbanding ujian terowong angin fizikal atau CFD 3D RANS penuh, perbezaan sekitar <strong>10%–20%</strong> adalah normal kerana kesan pusaran tayar 3D penuh, ruang enjin, dan gelora tak mantap dipermudahkan dalam model analitikal masa nyata.</p>
   </div>
 
   <!-- BAHAGIAN 7: SPESIFIKASI MATEMATIK & VERIFIKASI ENJIN FIZIK (RUJUKAN PIHAK LUAR) -->
   <h2 class="page-break">7. Spesifikasi Matematik &amp; Verifikasi Enjin Fizik (Rujukan Pihak Luar)</h2>
-  <p class="bridge">Bahagian ini mendokumenkan persamaan teras, skema penyelesaian berangka, dan petikan nilai perantaraan bagi enjin fizik kuasi-3D v11 supaya pensyarah, jurutera luar, atau pelajar dapat mengesahkan (<em>verify</em>) ketepatan kiraan aplikasi ini menggunakan kalkulator, Excel, atau MATLAB.</p>
+  <p class="bridge">Bahagian ini mendokumenkan persamaan teras, skema penyelesaian berangka, dan petikan nilai perantaraan bagi enjin fizik kuasi-3D v12 supaya pensyarah, jurutera luar, atau pelajar dapat mengesahkan (<em>verify</em>) ketepatan kiraan aplikasi ini menggunakan kalkulator, Excel, atau MATLAB.</p>
 
   <div class="calc-box">
     <h3>7.1 Model Aerodinamik Kuasi-3D Berganding</h3>
@@ -805,13 +807,13 @@ export function exportLearningReportHTML(res) {
         Daya brek diagih mengikut <em>Brake Bias</em> (<span class="mono">β<sub>brake</sub></span>) manakala daya pacuan diagih mengikut <em>ATTESA Split</em> (<span class="mono">λ<sub>AWD</sub></span>). Tahap penggunaan cengkaman setiap roda ialah
         <span class="mono">η<sub>ij</sub> = √[(F<sub>x,ij</sub> / (μ<sub>x</sub>F<sub>z,ij</sub>))² + (F<sub>y,ij</sub> / (μ<sub>y</sub>F<sub>z,ij</sub>))²]</span> (≥ 1.0 bermakna tayar tepu/terkunci/gelincir).</li>
     </ul>
-    <h3>7.4 Model Kinematik Laluan CoG, Sudut Gelincir Badan (&beta;) &amp; Ramalan Ghost Car</h3>
+    <h3>7.4 Model Kinematik Berterusan (ρ<sub>f</sub>/ρ<sub>r</sub>, α<sub>f</sub>/α<sub>r</sub>, &beta;) &amp; Ramalan Ghost Car</h3>
     <ul>
-      <li><strong>Keseimbangan Ketepuan Gandar 4-Roda:</strong> Lebihan ketepuan dikira secara berterusan dengan pemberat tayar luar 65% dan tayar dalam 35%:
-        <span class="mono">S<sub>f</sub> = 0.35·max(0, η<sub>FL</sub>−0.95) + 0.65·max(0, η<sub>FR</sub>−0.95)</span> dan
-        <span class="mono">S<sub>r</sub> = 0.35·max(0, η<sub>RL</sub>−0.95) + 0.65·max(0, η<sub>RR</sub>−0.95)</span>.</li>
-      <li><strong>Pemisahan Laluan CoG vs Orientasi Haluan (&beta;):</strong>
-        Kedua-dua garis rujukan dan lengkung laluan berpangkal tepat pada <strong>CoG (47% WB)</strong>. Dalam regim <em>Spin-Out</em> (kedua-dua tayar belakang tepu/terkunci), kehilangan daya memusat belakang merendahkan kelengkungan CoG (<span class="mono">k<sub>CoG</sub> &lt; k<sub>sasaran</sub></span>) supaya CoG meluncur tangen keluar sementara siluet <em>Ghost Car</em> berputar ke dalam mengikut sudut gelincir <span class="mono">ψ<sub>ghost</sub> = ψ<sub>tangen</sub> + β</span> (+15° hingga +44°).</li>
+      <li><strong>Nisbah Keupayaan Sisi Gandar (Elips Geseran 4-Roda):</strong> Baki keupayaan sisi setiap roda ialah <span class="mono">F<sub>y,avail,i</sub> = μ<sub>y</sub>F<sub>z,i</sub>·√(1 − u<sub>x,i</sub>²)</span>, menghasilkan nisbah permintaan gandar
+        <span class="mono">ρ<sub>f</sub> = F<sub>y,req,f</sub> / (F<sub>y,avail,FL</sub>+F<sub>y,avail,FR</sub>)</span> dan
+        <span class="mono">ρ<sub>r</sub> = F<sub>y,req,r</sub> / (F<sub>y,avail,RL</sub>+F<sub>y,avail,RR</sub>)</span>. Perbezaan <span class="mono">ρ<sub>r</sub> − ρ<sub>f</sub></span> menentukan regim <em>understeer</em> vs <em>spin-out</em> secara licin tanpa lompatan <em>false oversteer</em>.</li>
+      <li><strong>Kinematik Sudut Gelincir Badan (&beta;) &amp; Stereng (&delta;):</strong>
+        Sudut gelincir gandar belakang dan hadapan (<span class="mono">α<sub>r</sub>, α<sub>f</sub></span>) dikira daripada kekakuan selekoh Pacejka <span class="mono">C<sub>Fα</sub></span> ditambah pematuhan tak linear berterusan, menghasilkan <span class="mono">β = |α<sub>r</sub>| − b/R<sub>act</sub></span> (kekal kecil positif semasa <em>understeer</em> laju, dan melonjak ke +15°–44° semasa <em>spin-out</em>) serta sudut stereng <span class="mono">δ = L/R<sub>act</sub> + max(0, α<sub>f</sub> − α<sub>r</sub>)</span> yang memulas roda hadapan <em>Ghost Car</em> secara visual.</li>
     </ul>
   </div>
 
@@ -827,7 +829,7 @@ export function exportLearningReportHTML(res) {
     <tr><td>Beban Aero Efektif Gandar (F<sub>DF,f</sub> / F<sub>DF,r</sub>)</td><td><strong>${res.F_df_front.toFixed(1)} N</strong> / <strong>${res.F_df_rear.toFixed(1)} N</strong></td><td>Jumlah = ${res.totalDownforce.toFixed(1)} N | L/D = ${res.ldRatio.toFixed(3)}</td></tr>
     <tr><td>Semakan Proaktif Zon Brek (1.4G @ 200 km/j)</td><td><strong>h<sub>f,brek</sub> = ${res.hf_brake_check_mm.toFixed(2)} mm</strong></td><td>Had choking = 38.0 mm | Opt Bias = ${res.dynamics4W.optBrakeBiasPct.toFixed(1)}% F</td></tr>
     <tr><td>K<sub>us</sub> Semasa &amp; Olengan Manuver (${res.dynamics4W.modeLabel})</td><td><strong>${res.kusCurrent >= 0 ? '+' : ''}${res.kusCurrent.toFixed(3)} deg/g</strong> · Roll ${res.dynamics4W.rollAngleDeg.toFixed(2)}°</td><td>${res.vCrossKmh ? `V_cross = ${res.vCrossKmh.toFixed(1)} km/j` : 'Tiada lintasan sifar (60–300 km/j)'}</td></tr>
-    <tr><td>Regim Laluan CoG &amp; Sudut Gelincir Badan (&beta;)</td><td><strong>${res.dynamics4W.handlingState}</strong> · <strong>β = ${res.dynamics4W.bodySlipAngleDeg >= 0 ? '+' : ''}${res.dynamics4W.bodySlipAngleDeg.toFixed(1)}°</strong></td><td>Skala Kelengkungan CoG = ${res.dynamics4W.cogCurvatureScale.toFixed(2)}× · Spin Cue = ${(res.dynamics4W.yawSpinRateCue * 100).toFixed(0)}%</td></tr>
+    <tr><td>Regim Kinematik CoG, Gelincir (&beta;) &amp; Stereng (&delta;)</td><td><strong>${res.dynamics4W.handlingState}</strong> · <strong>β = ${res.dynamics4W.bodySlipAngleDeg >= 0 ? '+' : ''}${res.dynamics4W.bodySlipAngleDeg.toFixed(1)}°</strong> · δ = ${res.dynamics4W.steerAngleDeg.toFixed(1)}°</td><td>ρ<sub>f</sub> = ${res.dynamics4W.rhoF.toFixed(2)} vs ρ<sub>r</sub> = ${res.dynamics4W.rhoR.toFixed(2)} · Skala CoG = ${res.dynamics4W.cogCurvatureScale.toFixed(2)}×</td></tr>
   </table>
 
   <h3>7.6 Rujukan Piawai Kejuruteraan &amp; Sempadan Sah Model</h3>

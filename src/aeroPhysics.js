@@ -1,4 +1,4 @@
-// Enjin Fizik Kuasi-3D Berganding v11 — 5 Bidang In Tandem + Amaran Kontekstual + Naratif Sebab-Akibat (BNR34 GT3)
+// Enjin Fizik Kuasi-3D Berganding v12 — 5 Bidang In Tandem + Amaran Kontekstual + Naratif Sebab-Akibat (BNR34 GT3)
 import { CAR_SPECS, WING_PROFILES } from './presets.js';
 
 const RHO = 1.225;  // kg/m^3 (aras laut, 15°C)
@@ -11,6 +11,11 @@ function clamp(v, min, max) {
 
 function sigmoid(x) {
   return 1 / (1 + Math.exp(-clamp(x, -30, 30)));
+}
+
+function smoothstep(edge0, edge1, x) {
+  const t = clamp((x - edge0) / (edge1 - edge0), 0, 1);
+  return t * t * (3 - 2 * t);
 }
 
 export function enforceConstraints(raw) {
@@ -537,6 +542,7 @@ function computeKusAtSpeed(p, speedKmh, ayG = 1.0) {
  */
 function evaluateFourWheelFriction(p, cur, kusCurrent) {
   const WB = CAR_SPECS.wheelbase_mm / 1000;
+  const bCG = WB * CAR_SPECS.cogFrontRatio; // Jarak CoG ke gandar belakang (1.4125 m)
   const Wf = CAR_SPECS.mass_kg * G * CAR_SPECS.cogFrontRatio;
   const Wr = CAR_SPECS.mass_kg * G * (1 - CAR_SPECS.cogFrontRatio);
 
@@ -566,10 +572,7 @@ function evaluateFourWheelFriction(p, cur, kusCurrent) {
     modeLabel = `Selekoh Laju (${ayG.toFixed(2)}G Sisi)`;
   }
 
-  // Jejari selekoh (R = V^2 / a_y), sudut stereng Ackermann + Understeer, dan olengan casis semasa
   const turnRadius_m = ayG > 0.05 ? (cur.speedMs * cur.speedMs) / (ayG * G) : Infinity;
-  const ackermannDeg = Number.isFinite(turnRadius_m) ? (WB / turnRadius_m) * (180 / Math.PI) : 0;
-  const steerAngleDeg = ayG > 0.05 ? clamp(ackermannDeg + kusCurrent * ayG * 2.2, 0.5, 22) : 0;
   const rollAngleDeg = cur.rollDegPerG * ayG;
 
   // Pemindahan beban membujur & melintang
@@ -611,7 +614,13 @@ function evaluateFourWheelFriction(p, cur, kusCurrent) {
     const ux = Fx / tp.FxMax;
     const uy = Fy / tp.FyMax;
     const util = Math.sqrt(ux * ux + uy * uy);
-    return { id, Fz, muY: tp.muY, muX: tp.muX, FxMax: tp.FxMax, FyMax: tp.FyMax, Fx, Fy, ux, uy, util, saturated: util >= 0.98 };
+    // Baki keupayaan daya sisi pada elips geseran selepas menampung daya membujur ux
+    const latMargin = Math.sqrt(Math.max(0.04, 1 - Math.pow(Math.min(0.98, Math.abs(ux)), 2)));
+    const FyAvail = tp.FyMax * latMargin;
+    return {
+      id, Fz, muY: tp.muY, muX: tp.muX, FxMax: tp.FxMax, FyMax: tp.FyMax,
+      C_alpha: tp.C_alpha, FyAvail, Fx, Fy, ux, uy, util, saturated: util >= 0.98
+    };
   };
 
   const wheels = {
@@ -621,75 +630,98 @@ function evaluateFourWheelFriction(p, cur, kusCurrent) {
     RR: buildWheel('RR', fzMap.RR, FyRearReq, FxRearAxle, fzMap.RL + fzMap.RR)
   };
 
-  // Kenal pasti tayar paling kritikal (paling hampir atau melepasi had tepu)
   const wheelArr = Object.values(wheels);
   const criticalWheel = wheelArr.reduce((a, b) => (b.util > a.util ? b : a), wheelArr[0]);
   const frontUtilMax = Math.max(wheels.FL.util, wheels.FR.util);
   const rearUtilMax = Math.max(wheels.RL.util, wheels.RR.util);
 
-  // Keseimbangan ketepuan 4-roda secara berterusan (mengambil kira ketepuan FL/FR DAN RL/RR!)
-  // Tayar luar (FR, RR) membawa 65% autoriti gandar, tayar dalam (FL, RL) 35%
-  const frontSat = Math.max(0, wheels.FL.util - 0.95) * 0.35 + Math.max(0, wheels.FR.util - 0.95) * 0.65;
-  const rearSat = Math.max(0, wheels.RL.util - 0.95) * 0.35 + Math.max(0, wheels.RR.util - 0.95) * 0.65;
-  const bothRearSat = wheels.RL.util >= 0.98 && wheels.RR.util >= 0.98;
-  const bothFrontSat = wheels.FL.util >= 0.98 && wheels.FR.util >= 0.98;
+  // Nisbah permintaan kepada keupayaan sisi gandar sebenar (elips geseran 4-roda: rhoF vs rhoR)
+  const FyCapF = wheels.FL.FyAvail + wheels.FR.FyAvail;
+  const FyCapR = wheels.RL.FyAvail + wheels.RR.FyAvail;
+  const rhoF = ayG > 0.05 ? FyFrontReq / Math.max(100, FyCapF) : 0;
+  const rhoR = ayG > 0.05 ? FyRearReq / Math.max(100, FyCapR) : 0;
+  const CafTot = wheels.FL.C_alpha + wheels.FR.C_alpha;
+  const CarTot = wheels.RL.C_alpha + wheels.RR.C_alpha;
 
   let regime = 'straight';
   let pathDeviation = 0;
   let cogCurvatureScale = 1.0;
   let bodySlipAngleDeg = 0.0;
+  let alphaFDeg = 0.0;
+  let alphaRDeg = 0.0;
+  let steerAngleDeg = 0.0;
   let yawSpinRateCue = 0.0;
+  let ayActualG = 0.0;
   let handlingState = 'Garis Lurus';
 
   if (ayG > 0.05) {
-    if ((bothRearSat && rearSat > frontSat + 0.08) || (rearSat > 0.32 && rearSat > frontSat + 0.14)) {
-      // SPIN-OUT / OVERSTEER EKSTREM:
-      // Gandar belakang hilang cengkaman memusat -> CoG meluncur tangen KELUAR (cogCurvatureScale < 1.0)
-      // sementara casis berpusing ke dalam (sudut gelincir badan beta yang besar!).
-      // Jika tayar hadapan (cth FL 100%) juga tepu, tarikan masuk hadapan dilemahkan (frontPullDamp).
-      const spinIntensity = clamp((rearSat - frontSat * 0.6) * 1.4, 0.35, 1.0);
-      const frontPullDamp = clamp(1.0 - frontSat * 0.5, 0.65, 1.0);
+    // satDiff > 0 = gandar belakang lebih tepu (oversteer); satDiff < 0 = gandar hadapan lebih tepu (understeer)
+    const satDiff = rhoR - rhoF;
+    const rhoMax = Math.max(rhoF, rhoR);
+
+    // Susutan cengkaman berterusan tanpa lompatan apabila melepasi puncak tayar slick (~0.90)
+    const gripScale = rhoMax <= 0.90
+      ? 1.0
+      : 1.0 / (1.0 + 1.85 * Math.pow(rhoMax - 0.90, 1.35));
+
+    const rearExcess = Math.max(0, rhoR - 0.95);
+    const frontExcess = Math.max(0, rhoF - 0.95);
+
+    // Peralihan berterusan (smoothstep): spin_out HANYA jika gandar belakang benar-benar lebih tepu daripada hadapan!
+    const spinBlend = smoothstep(0.02, 0.24, rearExcess) * smoothstep(0.01, 0.12, satDiff);
+    const plowBlend = smoothstep(0.02, 0.24, frontExcess) * smoothstep(-0.01, 0.10, -satDiff);
+
+    // Anjakan kelengkungan halus akibat K_us sebelum tepu
+    const kusEffect = clamp(-kusCurrent * 0.11, -0.11, 0.07) * (1 - Math.max(spinBlend, plowBlend));
+    cogCurvatureScale = clamp(gripScale * (1 + kusEffect) - 0.20 * spinBlend - 0.14 * plowBlend, 0.24, 1.07);
+
+    // Pecutan melintang & jejari sebenar yang dicapai CoG
+    ayActualG = ayG * cogCurvatureScale;
+    const R_actual = (cur.speedMs * cur.speedMs) / Math.max(0.2, ayActualG * G);
+
+    // Daya sisi sebenar per gandar (dihadkan oleh keupayaan gandar yang paling tepu!)
+    const FyF_act = Math.min(FyCapF, CAR_SPECS.mass_kg * (ayActualG * G) * CAR_SPECS.cogFrontRatio);
+    const FyR_act = Math.min(FyCapR, CAR_SPECS.mass_kg * (ayActualG * G) * (1 - CAR_SPECS.cogFrontRatio));
+    const rhoF_act = FyF_act / Math.max(100, FyCapF);
+    const rhoR_act = FyR_act / Math.max(100, FyCapR);
+
+    // Sudut gelincir kinematik tayar (Pacejka linear + pematuhan tak linear berterusan):
+    // Semasa understeer hadapan, rhoR_act kekal < 1.0 supaya beta kekal kecil positif (+1° hingga +4°), BUKAN negatif!
+    alphaRDeg = (Math.atan(FyR_act / Math.max(1000, CarTot)) * 180) / Math.PI
+      + 2.2 * smoothstep(0.65, 1.0, rhoR_act)
+      + 36.0 * spinBlend;
+    alphaFDeg = (Math.atan(FyF_act / Math.max(1000, CafTot)) * 180) / Math.PI
+      + 2.4 * smoothstep(0.65, 1.0, rhoF_act)
+      + 12.5 * plowBlend
+      + 5.0 * Math.max(0, rhoF - 1.05);
+
+    // Hubungan kinematik tepat: beta_inward = |alpha_r| - b / R_actual (positif = muncung menghala ke dalam selekoh)
+    const bOverRDeg = (bCG / R_actual) * (180 / Math.PI);
+    bodySlipAngleDeg = clamp(alphaRDeg - bOverRDeg, -1.5, 44.0);
+
+    // Sudut stereng roda hadapan Ackermann + lebihan gelincir hadapan (memulas tajam ke kiri semasa understeer berat!)
+    const lOverRDeg = (WB / R_actual) * (180 / Math.PI);
+    steerAngleDeg = clamp(lOverRDeg + Math.max(0, alphaFDeg - alphaRDeg * (1 - 0.75 * spinBlend)), 0.5, 28.0);
+
+    yawSpinRateCue = spinBlend;
+    pathDeviation = clamp(-spinBlend + plowBlend + clamp(kusCurrent * 0.35, -0.4, 0.4) * (1 - Math.max(spinBlend, plowBlend)), -1.0, 1.0);
+
+    // Pengelasan regim yang 100% konsisten dengan satDiff, rhoF, rhoR dan K_us (sifar lompatan false oversteer!)
+    if (spinBlend > 0.35) {
       regime = 'spin_out';
-      pathDeviation = -1.0;
-      cogCurvatureScale = clamp(0.62 - 0.32 * spinIntensity - 0.12 * frontSat, 0.22, 0.65);
-      bodySlipAngleDeg = clamp((16.0 + 28.0 * spinIntensity) * frontPullDamp, 15.0, 44.0);
-      yawSpinRateCue = spinIntensity;
       handlingState = 'Spin-Out (Oversteer Ekstrem)';
-    } else if (bothFrontSat || (frontSat > 0.12 && frontSat >= rearSat)) {
-      // UNDERSTEER TEPU (WASH-OUT):
-      // Tayar hadapan tepu -> CoG melebar lurus keluar secara tangen, muncung gagal memusing masuk.
-      const plow = clamp(frontSat * 1.6 + 0.35, 0.35, 1.0);
+    } else if (plowBlend > 0.28) {
       regime = 'understeer_plow';
-      pathDeviation = +1.0;
-      cogCurvatureScale = clamp(0.72 - 0.38 * plow, 0.28, 0.72);
-      bodySlipAngleDeg = -clamp(2.5 + 5.0 * plow, 2.0, 8.0);
-      yawSpinRateCue = 0.0;
       handlingState = 'Understeer Tepu (Hidung Melebar)';
-    } else if (rearUtilMax >= 0.98 || kusCurrent < -0.02) {
-      // OVERSTEER RINGAN / TERKAWAL:
-      // Ekor mula menghayun (beta positif), lengkung CoG hanya sedikit lebih rapat jika gandar depan masih cengkam.
-      const osMag = clamp(Math.abs(Math.min(0, kusCurrent)) * 2.5 + rearSat * 1.2 + (rearUtilMax >= 0.98 ? 0.25 : 0), 0.2, 0.85);
+    } else if ((satDiff > 0.04 && rhoR > 0.85) || (kusCurrent < -0.02 && satDiff >= -0.02)) {
       regime = 'mild_oversteer';
-      pathDeviation = -osMag;
-      cogCurvatureScale = clamp(1.0 + 0.12 * osMag * Math.max(0, 1.0 - frontSat * 2.0) - rearSat * 0.35, 0.80, 1.12);
-      bodySlipAngleDeg = clamp(4.0 + 10.0 * osMag, 3.5, 14.0);
-      yawSpinRateCue = osMag * 0.45;
+      yawSpinRateCue = Math.max(spinBlend, clamp(satDiff * 2.2 + Math.abs(Math.min(0, kusCurrent)), 0.05, 0.35));
       handlingState = 'Oversteer Ringan (Ekor Lincah)';
-    } else if (kusCurrent > 0.40) {
-      const usMag = clamp((kusCurrent - 0.25) * 1.1, 0.25, 0.80);
+    } else if (kusCurrent > 0.48 || (frontExcess > 0.01 && satDiff <= 0)) {
       regime = 'understeer';
-      pathDeviation = +usMag;
-      cogCurvatureScale = clamp(1.0 - 0.32 * usMag, 0.65, 0.92);
-      bodySlipAngleDeg = clamp(1.0 - 2.5 * usMag, -3.0, 1.0);
-      yawSpinRateCue = 0.0;
       handlingState = 'Understeer Ketara';
     } else {
-      const usLight = clamp(kusCurrent * 0.4, -0.15, 0.20);
       regime = 'neutral';
-      pathDeviation = usLight;
-      cogCurvatureScale = clamp(1.0 - 0.14 * usLight, 0.92, 1.04);
-      bodySlipAngleDeg = clamp(1.8 - 2.5 * usLight, 0.5, 3.0);
-      yawSpinRateCue = 0.0;
       handlingState = 'Seimbang (Stabil)';
     }
   }
@@ -711,6 +743,7 @@ function evaluateFourWheelFriction(p, cur, kusCurrent) {
   return {
     modeLabel,
     ayG,
+    ayActualG,
     axG,
     centripetalForceN,
     turnRadius_m,
@@ -720,6 +753,10 @@ function evaluateFourWheelFriction(p, cur, kusCurrent) {
     pathDeviation,
     cogCurvatureScale,
     bodySlipAngleDeg,
+    alphaFDeg,
+    alphaRDeg,
+    rhoF,
+    rhoR,
     yawSpinRateCue,
     isSpinOut: regime === 'spin_out',
     handlingState,
@@ -732,7 +769,6 @@ function evaluateFourWheelFriction(p, cur, kusCurrent) {
     rearUtilMax
   };
 }
-
 export function solveCarAero(rawParams, options = {}) {
   const p = enforceConstraints(rawParams);
   const weightN = CAR_SPECS.mass_kg * G;
@@ -807,11 +843,13 @@ export function solveCarAero(rawParams, options = {}) {
     : 'Platform Stabil';
 
   // 6. Plot Gradien Bawah-Kemudi K_us(V) (60..300 km/j) & V_cross
+  //    Diselaraskan pada rujukan daya sisi yang SAMA (kusAyRef) supaya titik operasi sentiasa duduk tepat di atas lengkung!
+  const kusAyRef = (isWindTunnel || p.activeScenario === 'straight') ? 1.0 : Math.max(0.6, p.maneuverAyG);
   const kusCurve = [];
   let vCrossKmh = null;
   let prevPt = null;
   for (let spd = 60; spd <= 300; spd += 20) {
-    const pt = computeKusAtSpeed(p, spd, 1.0);
+    const pt = computeKusAtSpeed(p, spd, kusAyRef);
     kusCurve.push({ speedKmh: spd, kus: Number(pt.kusDegPerG.toFixed(3)) });
     if (prevPt && prevPt.kusDegPerG > 0 && pt.kusDegPerG <= 0 && vCrossKmh === null) {
       const frac = prevPt.kusDegPerG / (prevPt.kusDegPerG - pt.kusDegPerG);
@@ -819,7 +857,7 @@ export function solveCarAero(rawParams, options = {}) {
     }
     prevPt = pt;
   }
-  const kusCurrent = computeKusAtSpeed(p, p.speedKmh, Math.max(0.6, p.maneuverAyG)).kusDegPerG;
+  const kusCurrent = computeKusAtSpeed(p, p.speedKmh, kusAyRef).kusDegPerG;
 
   // 7. Penilaian 4-Roda & Kinematik Manuver Berpandu
   const dynamics4W = evaluateFourWheelFriction(p, cur, kusCurrent);
@@ -1082,6 +1120,7 @@ export function solveCarAero(rawParams, options = {}) {
     cpProfile,
     kusCurve,
     kusCurrent,
+    kusAyRef,
     vCrossKmh,
     dynamics4W,
     narrativeText,

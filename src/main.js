@@ -257,7 +257,7 @@ function updateAll() {
 
   const cw = dyn.criticalWheel;
   const dTire = document.getElementById('d-tire');
-  dTire.textContent = `${cw.id}: ${Math.round(cw.util * 100)}% (${(cw.Fz / 1000).toFixed(1)} kN)`;
+  dTire.textContent = `${cw.id}: ${Math.round(cw.util * 100)}%${cw.util >= 1.35 ? ' KUNCI' : ''} (${(cw.Fz / 1000).toFixed(1)} kN)`;
   dTire.className = `font-mono font-semibold ${cw.saturated ? 'text-rose-400' : cw.util >= 0.8 ? 'text-amber-300' : 'text-cyan-300'}`;
   document.getElementById('d-rh').textContent = `${res.hf_dyn_mm.toFixed(0)} / ${res.hr_dyn_mm.toFixed(0)} mm (Rake ${res.rakeDeg.toFixed(1)}°)`;
 

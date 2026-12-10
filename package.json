@@ -1,9 +1,9 @@
 {
   "name": "studio-cad-aero-kereta-gt3",
-  "version": "1.11.0",
+  "version": "1.12.0",
   "private": true,
   "type": "module",
-  "description": "Studio CAD 3D & Makmal Maya Aerodinamik-Dinamik BNR34 GT3 \u2014 CoG Trajectory, Sudut Gelincir (\u03b2) & Hologram Ghost Car",
+  "description": "Studio CAD 3D & Makmal Maya Aerodinamik-Dinamik BNR34 GT3 \u2014 Model Kinematik Berterusan (\u03c1_f/\u03c1_r, \u03b1_f/\u03b1_r, \u03b2) & Hologram Ghost Car",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
