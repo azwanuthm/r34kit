@@ -1,9 +1,9 @@
 {
   "name": "studio-cad-aero-kereta-gt3",
-  "version": "1.14.0",
+  "version": "1.15.0",
   "private": true,
   "type": "module",
-  "description": "Studio CAD 3D & Makmal Maya Aerodinamik-Dinamik BNR34 GT3 \u2014 6 Senario Paradoks, Throttle Squat, Litar Basah, Motorsport ABS & Papan Telemetri Kanan Bersepadu",
+  "description": "Studio CAD 3D & Makmal Maya Aerodinamik-Dinamik BNR34 GT3 \u2014 Laporan Perbandingan Berstruktur (29 Parameter, 16 Definisi) & Pintasan Eksport Bar Atas",
   "scripts": {
     "dev": "vite",
     "build": "vite build",

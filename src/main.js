@@ -415,8 +415,8 @@ function highlightCamBtn(camName) {
   document.querySelectorAll('.cam-btn').forEach((b) => {
     const on = b.dataset.cam === camName;
     b.className = on
-      ? 'cam-btn px-2.5 py-1 rounded-full text-blue-600 bg-blue-50 font-semibold transition'
-      : 'cam-btn px-2 py-1 rounded-full hover:bg-slate-100 transition';
+      ? 'cam-btn px-2 py-1 rounded-full text-blue-600 bg-blue-50 font-semibold transition'
+      : 'cam-btn px-1.5 py-1 rounded-full hover:bg-slate-100 transition';
   });
 }
 
@@ -638,6 +638,7 @@ document.getElementById('btn-stl').onclick = () => exportSTLFromScene(viewer.get
 document.getElementById('btn-csv').onclick = () => exportSpeedSweepCSV(state);
 document.getElementById('btn-txt').onclick = () => exportParamsTXT(lastResult);
 document.getElementById('btn-report-html').onclick = () => exportLearningReportHTML(lastResult);
+document.getElementById('btn-report-top').onclick = () => exportLearningReportHTML(lastResult);
 
 const modal = document.getElementById('modal-guide');
 document.getElementById('btn-open-guide').onclick = () => modal.classList.remove('hidden');

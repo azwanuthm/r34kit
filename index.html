@@ -15,27 +15,28 @@
 
   <!-- BAR KAMERA & VISUALISASI TERAPUNG (ATAS TENGAH — GAYA AERO-EBON) -->
   <div class="fixed top-3 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-1.5 pointer-events-none">
-    <!-- Baris 1: Sudut Kamera + Togol Mod 3D -->
-    <div class="pointer-events-auto flex items-center gap-1 px-3 py-1.5 bg-white/92 backdrop-blur-md rounded-full border border-slate-200/90 shadow-md text-xs font-medium text-slate-700">
-      <button data-cam="iso" class="cam-btn px-2.5 py-1 rounded-full hover:bg-slate-100 text-blue-600 bg-blue-50 font-semibold transition">Isometrik</button>
-      <button data-cam="front" class="cam-btn px-2 py-1 rounded-full hover:bg-slate-100 transition">Depan</button>
-      <button data-cam="side" class="cam-btn px-2 py-1 rounded-full hover:bg-slate-100 transition">Sisi</button>
-      <button data-cam="top" class="cam-btn px-2 py-1 rounded-full hover:bg-slate-100 transition">Atas</button>
-      <button data-cam="rear" class="cam-btn px-2 py-1 rounded-full hover:bg-slate-100 transition">Belakang</button>
+    <!-- Baris 1: Sudut Kamera + Togol Mod 3D + Pintasan Laporan -->
+    <div class="pointer-events-auto flex items-center gap-0.5 px-2.5 py-1 bg-white/92 backdrop-blur-md rounded-full border border-slate-200/90 shadow-md text-[11.5px] font-medium text-slate-700 whitespace-nowrap">
+      <button data-cam="iso" class="cam-btn px-2 py-1 rounded-full hover:bg-slate-100 text-blue-600 bg-blue-50 font-semibold transition">Isometrik</button>
+      <button data-cam="front" class="cam-btn px-1.5 py-1 rounded-full hover:bg-slate-100 transition">Depan</button>
+      <button data-cam="side" class="cam-btn px-1.5 py-1 rounded-full hover:bg-slate-100 transition">Sisi</button>
+      <button data-cam="top" class="cam-btn px-1.5 py-1 rounded-full hover:bg-slate-100 transition">Atas</button>
+      <button data-cam="rear" class="cam-btn px-1.5 py-1 rounded-full hover:bg-slate-100 transition">Belakang</button>
       <div class="w-px h-4 bg-slate-200 mx-1"></div>
-      <label class="flex items-center gap-1 px-2 py-1 rounded-full hover:bg-slate-100 cursor-pointer">
+      <label class="flex items-center gap-1 px-1.5 py-1 rounded-full hover:bg-slate-100 cursor-pointer">
         <input id="chk-labels" type="checkbox" checked class="rounded text-blue-600 focus:ring-blue-500" />
         <span>Label 3D</span>
       </label>
-      <label class="flex items-center gap-1 px-2 py-1 rounded-full hover:bg-slate-100 cursor-pointer">
+      <label class="flex items-center gap-1 px-1.5 py-1 rounded-full hover:bg-slate-100 cursor-pointer">
         <input id="chk-transparent" type="checkbox" checked class="rounded text-blue-600 focus:ring-blue-500" />
         <span>Lutsinar</span>
       </label>
-      <label class="flex items-center gap-1 px-2 py-1 rounded-full hover:bg-slate-100 cursor-pointer">
+      <label class="flex items-center gap-1 px-1.5 py-1 rounded-full hover:bg-slate-100 cursor-pointer">
         <input id="chk-section" type="checkbox" class="rounded text-blue-600 focus:ring-blue-500" />
         <span>Keratan</span>
       </label>
       <div class="w-px h-4 bg-slate-200 mx-1"></div>
+      <button id="btn-report-top" title="Muat turun laporan kejuruteraan &amp; perbandingan .HTML terus dari tab aktif ini" class="px-2.5 py-1 rounded-full bg-sky-600 hover:bg-sky-700 text-white text-[11px] font-semibold shadow-sm transition">Laporan .HTML</button>
       <button id="btn-open-guide" class="px-2 py-1 rounded-full text-blue-600 hover:bg-blue-50 font-semibold transition">Panduan ↗</button>
     </div>
 
@@ -259,6 +260,9 @@
           <button id="btn-report-html" class="w-full py-2.5 px-3 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold shadow-sm transition">
             Muat Turun Laporan Lengkap &amp; Verifikasi Fizik (.html)
           </button>
+          <p class="text-[10px] text-slate-500 leading-snug">
+            Tip: Untuk merakam kesan <strong>Mod Dinamik Penuh</strong> (olengan, <em>throttle squat</em> &amp; Segi Tiga Halaju &psi;<sub>f</sub>/&psi;<sub>r</sub>), tekan butang <strong>Laporan .HTML</strong> di bar atas ketika berada di Tab 3 atau Tab 4.
+          </p>
           <div class="grid grid-cols-3 gap-1.5">
             <button id="btn-stl" class="py-1.5 px-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-[11px] font-semibold transition">Mesh .STL</button>
             <button id="btn-csv" class="py-1.5 px-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold transition">Data .CSV</button>
