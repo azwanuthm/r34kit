@@ -357,12 +357,12 @@ export function exportLearningReportHTML(res) {
   // SIMULASI AUTOMATIK "WHAT-IF TRADE-OFF"
   // =========================================================================
   const whatIfCases = p.wingEnabled ? [
-    { label: 'Keraskan Spring +30% (k_f & k_r)', r: solveCarAero({ ...p, springFrontCorner: Math.min(160, Math.round(p.springFrontCorner * 1.3)), springRearCorner: Math.min(160, Math.round(p.springRearCorner * 1.3)) }) },
+    { label: 'Keraskan Spring +30% (k_f & k_r)', r: solveCarAero({ ...p, springFrontCorner: Math.min(240, Math.round(p.springFrontCorner * 1.3)), springRearCorner: Math.min(240, Math.round(p.springRearCorner * 1.3)) }) },
     { label: 'Tambah +5° Sudut Rear Wing', r: solveCarAero({ ...p, wingAoA: Math.min(24, p.wingAoA + 5), drsActive: false, airbrakeActive: false }) },
     { label: 'Tambah +5° Sudut Rear Diffuser', r: solveCarAero({ ...p, diffuserAngle: Math.min(24, p.diffuserAngle + 5) }) },
     { label: 'Aktifkan DRS (-12° Flap Sayap)', r: solveCarAero({ ...p, drsActive: true, airbrakeActive: false }) }
   ] : [
-    { label: 'Keraskan Spring +30% (k_f & k_r)', r: solveCarAero({ ...p, springFrontCorner: Math.min(160, Math.round(p.springFrontCorner * 1.3)), springRearCorner: Math.min(160, Math.round(p.springRearCorner * 1.3)) }) },
+    { label: 'Keraskan Spring +30% (k_f & k_r)', r: solveCarAero({ ...p, springFrontCorner: Math.min(240, Math.round(p.springFrontCorner * 1.3)), springRearCorner: Math.min(240, Math.round(p.springRearCorner * 1.3)) }) },
     { label: 'Tambah Front Splitter (+115 mm)', r: solveCarAero({ ...p, splitterLength: Math.min(180, p.splitterLength + 115) }) },
     { label: 'Tambah Rear Diffuser (+8° & 4 Strakes)', r: solveCarAero({ ...p, diffuserAngle: Math.min(24, p.diffuserAngle + 8), diffuserStrakes: 4 }) },
     { label: 'Pasang Rear Wing GT3 (NACA 4412, 9°)', r: solveCarAero({ ...p, wingEnabled: true, wingProfile: 'naca4412', wingAoA: 9.0, drsActive: false, airbrakeActive: false }) }
@@ -489,7 +489,7 @@ export function exportLearningReportHTML(res) {
 <body>
   <div class="hero">
     <button class="print-btn" onclick="window.print()">Cetak / Simpan PDF</button>
-    <h1>Laporan Kejuruteraan Orkestra 5 Bidang — BNR34 GT3</h1>
+    <h1>Laporan Kejuruteraan, Dinamik 5 Bidang &amp; Verifikasi Fizik — BNR34 GT3</h1>
     <p class="meta">Dijana pada: ${new Date().toLocaleString('ms-MY')} &nbsp;|&nbsp; Platform: <strong>${CAR_SPECS.name}</strong> &nbsp;|&nbsp; Kod: <strong>${cfgCode}</strong> &nbsp;|&nbsp; V<sub>∞</sub> = ${p.speedKmh} km/j (${res.speedMs.toFixed(1)} m/s)</p>
   </div>
 
@@ -511,7 +511,8 @@ export function exportLearningReportHTML(res) {
       <li><strong>Misi Litar &amp; Konfigurasi:</strong> ${CAR_SPECS.name} (${CAR_SPECS.mass_kg} kg, 550 PS) pada kelajuan rujukan <strong>${p.speedKmh} km/j</strong> — menghasilkan <strong>${res.totalDownforce.toFixed(0)} N (${res.downforceKgf.toFixed(0)} kgf)</strong> daya tekan dengan kelajuan puncak anggaran <strong>${res.vMaxKmh.toFixed(0)} km/j</strong>.</li>
       <li><strong>Strategi Aero Hadapan:</strong> Unjuran <em>Front Splitter</em> <strong>${p.splitterLength} mm</strong> pada ketinggian dinamik <strong>${res.hf_dyn_mm.toFixed(1)} mm</strong> bersama <strong>${p.canards === 0 ? 'tiada canards' : p.canards === 1 ? 'canards tunggal' : 'canards berganda'}</strong> untuk menjana sedutan <em>ground effect</em> dan menepis pusaran tayar hadapan (<em>front wheel wake</em>).</li>
       <li><strong>Strategi Aero Belakang &amp; Interaksi:</strong> <em>Rear Diffuser</em> sudut <strong>${p.diffuserAngle.toFixed(1)}°</strong> (${p.diffuserStrakes} <em>strakes</em>) berganding dengan <em>Rear Wing</em> ${p.wingEnabled ? `<strong>${prof.name}</strong> (α<sub>eff</sub> = ${res.components.wing.effAoA.toFixed(1)}°, endplate ${p.endplateSize})` : '<strong>tidak dipasang</strong>'} yang menyumbang kesan <em>upwash pumping</em> <strong>+${(res.components.wing.upwashBoost * 100).toFixed(0)}%</strong> kepada diffuser.</li>
-      <li><strong>Strategi Suspensi &amp; Kestabilan:</strong> Mampatan suspensi menghasilkan sudut <em>rake</em> dinamik <strong>${res.rakeDeg.toFixed(2)}°</strong> dan kedudukan <em>CoP</em> pada <strong>${res.aeroBalanceValid ? res.copFromFrontPct.toFixed(1) + '% WB' : res.aeroBalanceLabel}</strong> berbanding <em>CoG</em> tetap pada <strong>47.0% WB dari hadapan (53% agihan berat hadapan)</strong> (${res.balanceVerdict}).</li>
+      <li><strong>Strategi Suspensi &amp; Kestabilan:</strong> Mampatan suspensi (${p.springFrontCorner}/${p.springRearCorner} N/mm · ${res.fnFrontHz.toFixed(2)}/${res.fnRearHz.toFixed(2)} Hz, ARB ${p.arbFront}/${p.arbRear} kNm/rad → LLTD <strong>${res.lltdFrontPct.toFixed(1)}% F</strong>) menghasilkan sudut <em>rake</em> dinamik <strong>${res.rakeDeg.toFixed(2)}°</strong> dan kedudukan <em>CoP</em> pada <strong>${res.aeroBalanceValid ? res.copFromFrontPct.toFixed(1) + '% WB' : res.aeroBalanceLabel}</strong> berbanding <em>CoG</em> tetap pada <strong>47.0% WB dari hadapan (53% agihan berat hadapan)</strong> (${res.balanceVerdict}).</li>
+      <li><strong>Naratif Manuver Aktif (${res.dynamics4W.modeLabel}):</strong> ${res.narrativeText}</li>
     </ul>
   </div>
   <p>Kereta lumba GT3 ialah <strong>sayap kapal terbang terbalik yang bergerak sangat rapat dengan permukaan jalan</strong>. Empat prinsip fizikal berikut menjelaskan <em>mengapa</em> setiap tetapan racing kit wujud:</p>
@@ -755,8 +756,79 @@ export function exportLearningReportHTML(res) {
   </table>
 
   <div class="study-box">
-    <p><strong>Ringkasan Model &amp; Limitasi (Kejujuran Kejuruteraan):</strong> Enjin Kuasi-3D Berganding v8 (Orkestra 5 Bidang) ini menggabungkan <strong>Pacejka MF 5.2 (4 Tayar)</strong>, <strong>ARB/LLTD</strong>, <strong>Brake Bias</strong>, dan <strong>ATTESA E-TS AWD</strong> di atas asas v7 yang merangkumi menggabungkan <strong>16-Stesen Rear Wing</strong>, saluran <strong>1D Venturi Diffuser</strong> dengan susutan pemisahan beransur (<em>smooth sigmoid roll-off</em>), tork angguk seretan (<em>F<sub>drag</sub>·z<sub>drag</sub></em>), penalti olengan casis (<em>body roll seal loss</em>) semasa selekoh laju, semakan proaktif ketinggian zon brek (<em>h<sub>f,brek</sub></em>), serta 7-iterasi gandingan <strong>Aero–Suspensi</strong>. Berbanding ujian terowong angin fizikal atau CFD 3D RANS penuh, perbezaan sekitar <strong>10%–20%</strong> adalah normal kerana kesan pusaran tayar 3D penuh, ruang enjin, dan gelora tak mantap dipermudahkan dalam model analitikal masa nyata.</p>
+    <p><strong>Ringkasan Model &amp; Limitasi (Kejujuran Kejuruteraan):</strong> Enjin Kuasi-3D Berganding v8 (Orkestra 5 Bidang) ini menggabungkan <strong>Pacejka MF 5.2 (4 Tayar)</strong>, <strong>ARB/LLTD</strong>, <strong>Brake Bias</strong>, dan <strong>ATTESA E-TS AWD</strong> di atas asas v7 yang menggabungkan <strong>16-Stesen Rear Wing</strong>, saluran <strong>1D Venturi Diffuser</strong> dengan susutan pemisahan beransur (<em>smooth sigmoid roll-off</em>), tork angguk seretan (<em>F<sub>drag</sub>·z<sub>drag</sub></em>), penalti olengan casis (<em>body roll seal loss</em>) semasa selekoh laju, semakan proaktif ketinggian zon brek (<em>h<sub>f,brek</sub></em>), serta 7-iterasi gandingan <strong>Aero–Suspensi</strong>. Berbanding ujian terowong angin fizikal atau CFD 3D RANS penuh, perbezaan sekitar <strong>10%–20%</strong> adalah normal kerana kesan pusaran tayar 3D penuh, ruang enjin, dan gelora tak mantap dipermudahkan dalam model analitikal masa nyata.</p>
   </div>
+
+  <!-- BAHAGIAN 7: SPESIFIKASI MATEMATIK & VERIFIKASI ENJIN FIZIK (RUJUKAN PIHAK LUAR) -->
+  <h2 class="page-break">7. Spesifikasi Matematik &amp; Verifikasi Enjin Fizik (Rujukan Pihak Luar)</h2>
+  <p class="bridge">Bahagian ini mendokumenkan persamaan teras, skema penyelesaian berangka, dan petikan nilai perantaraan bagi enjin fizik kuasi-3D v9 supaya pensyarah, jurutera luar, atau pelajar dapat mengesahkan (<em>verify</em>) ketepatan kiraan aplikasi ini menggunakan kalkulator, Excel, atau MATLAB.</p>
+
+  <div class="calc-box">
+    <h3>7.1 Model Aerodinamik Kuasi-3D Berganding</h3>
+    <ul>
+      <li><strong>Tekanan Dinamik &amp; Pekali Keseluruhan:</strong>
+        <span class="mono">q = ½ · ρ · V²</span> (ρ = 1.225 kg/m³), &nbsp;
+        <span class="mono">C<sub>D</sub> = F<sub>D,total</sub> / (q · A<sub>ref</sub>)</span>, &nbsp;
+        <span class="mono">C<sub>DF</sub> = F<sub>DF,total</sub> / (q · A<sub>ref</sub>)</span> (A<sub>ref</sub> = 2.05 m²).</li>
+      <li><strong>Front Splitter &amp; Choking Sigmoid Licin:</strong> Faktor <em>ground effect</em> menggunakan nisbah ketinggian <span class="mono">h<sub>f</sub> / L<sub>eff</sub></span> didarab dengan lengkung susutan sigmoid licin
+        <span class="mono">η<sub>choke</sub>(h<sub>f</sub>) = 0.35 + 0.65 / [1 + exp(−(h<sub>f</sub> − 34.0) / 3.8)]</span> supaya tiada tebing ketakselanjaran keras, manakala keterukan <em>choking</em> menambah seretan bawah (<span class="mono">+0.14·(1 − η<sub>choke</sub>)</span>).</li>
+      <li><strong>Rear Diffuser (1D Venturi + Sigmoid Stall + Ground Seal + Roll Seal):</strong>
+        Pemulihan tekanan ideal <span class="mono">C<sub>p,ideal</sub> = 1 − (h<sub>in</sub> / h<sub>out</sub>)²</span> dengan <span class="mono">h<sub>out</sub> = h<sub>r</sub> + L<sub>diff</sub>·tan(θ)</span>, didarab kecekapan <em>strakes</em> (0.65–0.95), kedap tanah <span class="mono">η<sub>seal</sub>(h<sub>r</sub>) = 0.55 + 0.45 / [1 + exp((h<sub>r</sub> − 110) / 8.5)]</span>, susutan pemisahan aliran <span class="mono">η<sub>att</sub>(θ) = 0.28 + 0.72 / [1 + exp((θ − θ<sub>stall</sub> − 0.5) / 1.45)]</span>, kesan <em>upwash pumping</em> sayap belakang, dan susutan olengan <span class="mono">η<sub>roll</sub> = 1 − 0.042·|φ|<sup>1.25</sup></span>.</li>
+      <li><strong>Rear Wing (Integrasi 16-Stesen Lifting-Line + Cabin Wake + Endplate):</strong>
+        Nisbah aspek efektif Hoerner <span class="mono">AR<sub>eff</sub> = AR · (1 + 1.9 · h<sub>ep</sub> / b)</span>, cerun angkatan 3D <span class="mono">a<sub>3D</sub> = a<sub>2D</sub> / [1 + a<sub>2D</sub> / (π·e·AR<sub>eff</sub>)]</span>. Rentang dibahagi kepada 16 stesen <span class="mono">y<sub>i</sub> ∈ [−b/2, +b/2]</span> dengan penurunan tekanan dinamik <em>Cabin Wake</em> Gaussian <span class="mono">q<sub>i</sub>/q = 1 − w<sub>d</sub>·exp(−(|y<sub>norm</sub>|/0.42)²)</span> dan pelemahan hujung <em>Endplate</em> <span class="mono">1 − (1 − η<sub>ep</sub>)·|y<sub>norm</sub>|⁴</span>.</li>
+      <li><strong>Tork Angguk Seretan (Drag Pitching Moment):</strong>
+        Setiap daya seretan yang bertindak pada ketinggian <span class="mono">z<sub>i</sub></span> di atas jalan menjana tork <em>nose-up</em> <span class="mono">M<sub>drag</sub> = Σ(F<sub>D,i</sub> · z<sub>i</sub>)</span> yang memindahkan beban menegak <span class="mono">ΔF<sub>drag</sub> = M<sub>drag</sub> / L</span> daripada gandar hadapan ke gandar belakang (L = 2.665 m).</li>
+    </ul>
+
+    <h3>7.2 Gelung Berganding Aero–Suspensi (7-Iterasi) &amp; Olengan Casis (Exact LLTD)</h3>
+    <ul>
+      <li><strong>Kekakuan Tunggangan Bersiri (Series Ride Rate) &amp; Frekuensi Semula Jadi:</strong>
+        Spring roda (<span class="mono">k<sub>w</sub></span>) disambung bersiri dengan kekakuan menegak tayar slick (<span class="mono">k<sub>t</sub> = 310 N/mm</span>):
+        <span class="mono">k<sub>ride,gandar</sub> = 2 · (k<sub>w</sub>·k<sub>t</sub>) / (k<sub>w</sub> + k<sub>t</sub>)</span>, &nbsp;
+        <span class="mono">f<sub>n</sub> = (1 / 2π) · √(k<sub>ride,gandar</sub> / m<sub>s,gandar</sub>)</span>.</li>
+      <li><strong>Gelung Iterasi Ketinggian Dinamik:</strong> Pada setiap kelajuan &amp; brek, enjin menjalankan 7 lelaran <em>under-relaxed</em> (<span class="mono">h<sub>n+1</sub> = 0.5·h<sub>n</sub> + 0.5·(h<sub>0</sub> − ΔF<sub>z</sub>/k<sub>ride</sub>)</span>) dengan had <em>bump stop</em> fizikal 22 mm depan / 25 mm belakang.</li>
+      <li><strong>Kekakuan Olengan &amp; Pemindahan Beban Sisi (LLTD):</strong>
+        <span class="mono">K<sub>φ,susp,i</sub> = ½·k<sub>w,i</sub>·t<sub>i</sub>² + K<sub>φ,ARB,i</sub></span>, &nbsp;
+        <span class="mono">K<sub>φ,eff,i</sub> = (K<sub>φ,susp,i</sub>·K<sub>φ,tire,i</sub>) / (K<sub>φ,susp,i</sub> + K<sub>φ,tire,i</sub>)</span>.
+        Pemindahan beban melintang setiap gandar menggabungkan bahagian jisim tidak tersuspensi (<span class="mono">m<sub>u</sub>·a<sub>y</sub>·r<sub>w</sub>/t</span>), komponen kinematik <em>roll center</em> (<span class="mono">m<sub>s</sub>·a<sub>y</sub>·h<sub>rc</sub>/t</span>), dan agihan elastik (<span class="mono">K<sub>φ,eff,i</sub> / ΣK<sub>φ,eff</sub></span>).</li>
+    </ul>
+
+    <h3>7.3 Model Tayar Tak Linear (Simplified Pacejka MF 5.2), K<sub>us</sub>(V), Brek &amp; ATTESA AWD</h3>
+    <ul>
+      <li><strong>Kepekaan Beban Tayar (Load Sensitivity):</strong> Dengan beban rujukan <span class="mono">F<sub>z0</sub> = 3,500 N</span> dan <span class="mono">df<sub>z</sub> = (F<sub>z</sub> − F<sub>z0</sub>)/F<sub>z0</sub></span>:
+        <span class="mono">μ<sub>y</sub>(F<sub>z</sub>) = p<sub>Dy1</sub> + p<sub>Dy2</sub>·df<sub>z</sub></span> (<span class="mono">1.56 − 0.15·df<sub>z</sub></span>), &nbsp;
+        <span class="mono">μ<sub>x</sub>(F<sub>z</sub>) = 1.62 − 0.16·df<sub>z</sub></span>, &nbsp;
+        <span class="mono">C<sub>Fα</sub>(F<sub>z</sub>) = p<sub>Ky1</sub>·F<sub>z0</sub>·sin[2·arctan(F<sub>z</sub> / (p<sub>Ky2</sub>·F<sub>z0</sub>))]</span>.</li>
+      <li><strong>Gradien Bawah-Kemudi K<sub>us</sub>(V):</strong>
+        <span class="mono">K<sub>us</sub>(V) = (W<sub>f</sub> / C<sub>α,f,total</sub> − W<sub>r</sub> / C<sub>α,r,total</sub>) · (180 / π)</span> [deg/g], di mana <span class="mono">C<sub>α,total</sub></span> dijumlahkan daripada tayar kiri dan kanan selepas pemindahan beban sisi dan daya tekan aerodinamik pada kelajuan <span class="mono">V</span>.</li>
+      <li><strong>Elips Geseran 4 Tayar (Combined Slip Brek &amp; ATTESA AWD):</strong>
+        Daya brek diagih mengikut <em>Brake Bias</em> (<span class="mono">β<sub>brake</sub></span>) manakala daya pacuan diagih mengikut <em>ATTESA Split</em> (<span class="mono">λ<sub>AWD</sub></span>). Tahap penggunaan cengkaman setiap roda ialah
+        <span class="mono">η<sub>ij</sub> = √[(F<sub>x,ij</sub> / (μ<sub>x</sub>F<sub>z,ij</sub>))² + (F<sub>y,ij</sub> / (μ<sub>y</sub>F<sub>z,ij</sub>))²]</span> (≥ 1.0 bermakna tayar tepu/terkunci/gelincir).</li>
+    </ul>
+  </div>
+
+  <h3>7.4 Petikan Verifikasi Berangka (Numerical Verification Snapshot — Larian Semasa)</h3>
+  <p>Jadual ini merakam nilai perantaraan dalaman enjin fizik untuk konfigurasi semasa anda bagi tujuan audit silang secara manual atau skrip luar:</p>
+  <table>
+    <tr><th>Kuantiti Perantaraan (Internal Solver State)</th><th>Nilai Tepat Enjin</th><th>Unit / Formula Rujukan</th></tr>
+    <tr><td>Tekanan Dinamik (q) &amp; Kelajuan (V)</td><td><strong>${res.q.toFixed(2)} Pa</strong> · ${res.speedMs.toFixed(3)} m/s</td><td>q = 0.5 × 1.225 × V²</td></tr>
+    <tr><td>Series Ride Stiffness Gandar (k<sub>ride,f</sub> / k<sub>ride,r</sub>)</td><td><strong>${(res.kFrontAxle_Nm / 1000).toFixed(2)}</strong> / <strong>${(res.kRearAxle_Nm / 1000).toFixed(2)} kN/m</strong></td><td>2 × (k<sub>w</sub>·310) / (k<sub>w</sub>+310)</td></tr>
+    <tr><td>Kekakuan Olengan Efektif (K<sub>φ,eff,f</sub> / K<sub>φ,eff,r</sub>)</td><td><strong>${(res.K_eff_f / 1000).toFixed(2)}</strong> / <strong>${(res.K_eff_r / 1000).toFixed(2)} kNm/rad</strong></td><td>Termasuk ARB ${p.arbFront}/${p.arbRear} kNm/rad &amp; tayar</td></tr>
+    <tr><td>Pemindahan Beban Sisi (ΔF<sub>z,f</sub> / ΔF<sub>z,r</sub> @ 1.0G)</td><td><strong>${res.dFzFrontPerG.toFixed(1)}</strong> / <strong>${res.dFzRearPerG.toFixed(1)} N/g</strong></td><td>LLTD<sub>f</sub> = ${res.lltdFrontPct.toFixed(2)}% | Roll = ${res.rollDegPerG.toFixed(3)} °/g</td></tr>
+    <tr><td>Momen &amp; Pemindahan Tork Seretan (M<sub>drag</sub> / ΔF<sub>drag</sub>)</td><td><strong>${res.dragPitchMoment_Nm.toFixed(1)} N·m</strong> / <strong>${res.dragPitchTransferN.toFixed(1)} N</strong></td><td>ΔF<sub>drag</sub> = M<sub>drag</sub> / 2.665 m (nose-up)</td></tr>
+    <tr><td>Beban Aero Efektif Gandar (F<sub>DF,f</sub> / F<sub>DF,r</sub>)</td><td><strong>${res.F_df_front.toFixed(1)} N</strong> / <strong>${res.F_df_rear.toFixed(1)} N</strong></td><td>Jumlah = ${res.totalDownforce.toFixed(1)} N | L/D = ${res.ldRatio.toFixed(3)}</td></tr>
+    <tr><td>Semakan Proaktif Zon Brek (1.4G @ 200 km/j)</td><td><strong>h<sub>f,brek</sub> = ${res.hf_brake_check_mm.toFixed(2)} mm</strong></td><td>Had choking = 38.0 mm | Opt Bias = ${res.dynamics4W.optBrakeBiasPct.toFixed(1)}% F</td></tr>
+    <tr><td>K<sub>us</sub> Semasa &amp; Olengan Manuver (${res.dynamics4W.modeLabel})</td><td><strong>${res.kusCurrent >= 0 ? '+' : ''}${res.kusCurrent.toFixed(3)} deg/g</strong> · Roll ${res.dynamics4W.rollAngleDeg.toFixed(2)}°</td><td>${res.vCrossKmh ? `V_cross = ${res.vCrossKmh.toFixed(1)} km/j` : 'Tiada lintasan sifar (60–300 km/j)'}</td></tr>
+  </table>
+
+  <h3>7.5 Rujukan Piawai Kejuruteraan &amp; Sempadan Sah Model</h3>
+  <ol style="font-size:11.6px;">
+    <li><strong>SAE International (SAE J670):</strong> <em>Vehicle Dynamics Terminology</em> — konvensyen sistem paksi kenderaan, sudut gelincir, dan definisi gradien bawah-kemudi (K<sub>us</sub>).</li>
+    <li><strong>Pacejka, H. B.:</strong> <em>Tire and Vehicle Dynamics</em> (Edisi ke-2/3) — asas formulasi Magic Formula MF 5.2, kepekaan beban tayar, dan elips geseran gabungan.</li>
+    <li><strong>Gillespie, T. D.:</strong> <em>Fundamentals of Vehicle Dynamics</em> &amp; <strong>Milliken, W. F. &amp; Milliken, D. L.:</strong> <em>Race Car Vehicle Dynamics</em> — kekakuan olengan bersiri, LLTD, paksi olengan, dan keseimbangan statik/dinamik.</li>
+    <li><strong>Zerihan, J. &amp; Zhang, X.</strong> (<em>Aerodynamics of a Single Element Wing in Ground Effect</em>) &amp; <strong>Senior, A. E. &amp; Zhang, X.</strong> (<em>The Force and Pressure of a Diffuser-Equipped Bluff Body in Ground Effect</em>) — asas lengkung peningkatan sedutan dan pemisahan aliran/choking berhampiran permukaan jalan.</li>
+    <li><strong>McBeath, S.:</strong> <em>Competition Car Aerodynamics</em> &amp; <strong>Katz, J.:</strong> <em>Race Car Aerodynamics</em> — interaksi <em>splitter–underbody–diffuser–rear wing</em> dan penanda aras L/D kereta GT3.</li>
+  </ol>
 
   <!-- LAMPIRAN AKHIR (ACCORDION): DO & DON'T / SALAH VS. BETUL -->
   <details class="do-dont-acc">

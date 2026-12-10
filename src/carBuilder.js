@@ -1,9 +1,9 @@
-// Pembina Geometri 3D Parametrik Nissan Skyline GT-R (R34) GT3 + CAD Edge Lines + Visual Cues 3D
+// Pembina Geometri 3D Parametrik BNR34 GT3 v9 + Visualisasi Dinamik Pemanduan Kontekstual (Gaya aero-ebon)
 import * as THREE from 'three';
 import { CAR_SPECS, WING_PROFILES } from './presets.js';
 
 // Skala 3D: 1 unit Three.js = 1 meter (1000 mm)
-// X: Hadapan (-2.30) ke Belakang (+2.30) | Y: Atas (+Y), Jalan Y=0 | Z: Kiri (-Z) ke Kanan (+Z)
+// X: Hadapan (-2.30) ke Belakang (+2.30) | Y: Atas (+Y), Jalan Y=0 | Z: Kanan (-Z) ke Kiri (+Z)
 
 export function generateInvertedAirfoil2D(profileId, chord_m, nPts = 28) {
   const prof = WING_PROFILES[profileId] || WING_PROFILES.naca4412;
@@ -52,29 +52,18 @@ export function generateInvertedAirfoil2D(profileId, chord_m, nPts = 28) {
   return pts;
 }
 
-/**
- * Menambah garis tepi CAD (EdgesGeometry) supaya bentuk 3D sangat tajam seperti lukisan kejuruteraan
- */
 function addCadEdges(mesh, thresholdDeg = 22, color = 0x334155, opacity = 0.72, clippingPlanes = []) {
   const edges = new THREE.EdgesGeometry(mesh.geometry, thresholdDeg);
   const line = new THREE.LineSegments(
     edges,
-    new THREE.LineBasicMaterial({
-      color,
-      transparent: opacity < 1,
-      opacity,
-      clippingPlanes
-    })
+    new THREE.LineBasicMaterial({ color, transparent: opacity < 1, opacity, clippingPlanes })
   );
   mesh.add(line);
 }
 
-/**
- * Mencipta 3D Floating Callout Badge (Canvas Sprite)
- */
 function createCalloutSprite(title, subtitle, accentHex = '#2563EB', bgHex = 'rgba(15, 23, 42, 0.92)') {
   const canvas = document.createElement('canvas');
-  canvas.width = 430;
+  canvas.width = 450;
   canvas.height = 112;
   const ctx = canvas.getContext('2d');
 
@@ -96,11 +85,11 @@ function createCalloutSprite(title, subtitle, accentHex = '#2563EB', bgHex = 'rg
   ctx.stroke();
 
   ctx.fillStyle = '#E2E8F0';
-  ctx.font = 'bold 23px Inter, system-ui, sans-serif';
+  ctx.font = 'bold 22px Inter, system-ui, sans-serif';
   ctx.fillText(title, 34, 46);
 
   ctx.fillStyle = '#FFFFFF';
-  ctx.font = 'bold 29px "JetBrains Mono", monospace';
+  ctx.font = 'bold 28px "JetBrains Mono", monospace';
   ctx.fillText(subtitle, 34, 86);
 
   const tex = new THREE.CanvasTexture(canvas);
@@ -108,7 +97,7 @@ function createCalloutSprite(title, subtitle, accentHex = '#2563EB', bgHex = 'rg
   tex.minFilter = THREE.LinearFilter;
   const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
   const sprite = new THREE.Sprite(mat);
-  sprite.scale.set(1.16, 0.302, 1);
+  sprite.scale.set(1.22, 0.304, 1);
   sprite.renderOrder = 999;
   return sprite;
 }
@@ -119,7 +108,7 @@ function addCalloutWithLeader(parent, anchorPos, labelPos, title, subtitle, acce
   parent.add(new THREE.Line(lineGeo, lineMat));
 
   const dot = new THREE.Mesh(
-    new THREE.SphereGeometry(0.03, 10, 10),
+    new THREE.SphereGeometry(0.032, 10, 10),
     new THREE.MeshBasicMaterial({ color: accentHex })
   );
   dot.position.copy(anchorPos);
@@ -132,25 +121,37 @@ function addCalloutWithLeader(parent, anchorPos, labelPos, title, subtitle, acce
 
 export function buildCarAssembly(aeroResult, vizOptions, clippingPlanes) {
   const p = aeroResult.params;
+  const dyn = aeroResult.dynamics4W;
+  const isDynamicTab = vizOptions.activeTab === 'dynamic';
+  const showLabels = vizOptions.showLabels !== false;
+
   const root = new THREE.Group();
   root.name = 'GTR_R34_GT3_Assembly';
 
-  const W = 1.84;                             // Lebar R34 GT-R Widebody (m)
-  const WB = CAR_SPECS.wheelbase_mm / 1000;   // 2.665 m (BNR34 rasmi)
-  const xFrontAxle = -WB / 2;                 // -1.3325 m
-  const xRearAxle = WB / 2;                   // +1.3325 m
-  const wheelRadius = 0.335;                  // 670 mm diameter tayar
-  const archRadius = 0.385;                   // Ruang gerbang roda (clearance kemas)
+  const W = 1.84;
+  const WB = CAR_SPECS.wheelbase_mm / 1000; // 2.665 m
+  const xFrontAxle = -WB / 2;
+  const xRearAxle = WB / 2;
+  const wheelRadius = 0.335;
+  const archRadius = 0.385;
 
   const hf = aeroResult.hf_dyn_mm / 1000;
   const hr = aeroResult.hr_dyn_mm / 1000;
   const pitchRad = Math.atan2(hr - hf, WB);
   const hMid = (hf + hr) * 0.5;
 
-  // =========================================================================
-  // PALET WARNA: BADAN STATIK PUTIH-PERAK CAD VS CONTROL SURFACES KONTRAS TINGGI
-  // =========================================================================
-  const isGhost = vizOptions.transparentBody !== false; // Lalai: Badan Lutsinar (X-Ray) supaya Diffuser & Splitter jelas
+  // Olengan casis visual apabila di Tab 4 Dinamik (diperbesarkan 3.0x supaya kesan ARB jelas!)
+  const visualRollRad = (isDynamicTab && dyn.ayG > 0.05)
+    ? -Math.min(0.18, ((dyn.rollAngleDeg * Math.PI) / 180) * 3.0)
+    : 0;
+
+  // Sudut belokan roda hadapan (ke kiri = +Z) apabila di Tab 4 Dinamik
+  const visualSteerRad = (isDynamicTab && dyn.ayG > 0.05)
+    ? Math.min(0.40, ((dyn.steerAngleDeg * Math.PI) / 180) * 2.2)
+    : 0;
+
+  // Palet Warna Studio
+  const isGhost = vizOptions.transparentBody !== false;
 
   const matBodyStatic = new THREE.MeshStandardMaterial({
     color: isGhost ? 0xCBD5E1 : 0xE2E8F0,
@@ -188,101 +189,67 @@ export function buildCarAssembly(aeroResult, vizOptions, clippingPlanes) {
     depthWrite: !isGhost,
     clippingPlanes
   });
-  const matTire = new THREE.MeshStandardMaterial({
-    color: 0x111827,
-    roughness: 0.88,
-    metalness: 0.05,
-    clippingPlanes
-  });
-  const matRim = new THREE.MeshStandardMaterial({
-    color: 0xCBD5E1,
-    metalness: 0.72,
-    roughness: 0.22,
-    clippingPlanes
-  });
-  const matBrakeCaliper = new THREE.MeshStandardMaterial({
-    color: 0xF59E0B,
-    metalness: 0.45,
-    roughness: 0.30,
-    clippingPlanes
-  });
+  const matTire = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.88, metalness: 0.05, clippingPlanes });
+  const matRim = new THREE.MeshStandardMaterial({ color: 0xCBD5E1, metalness: 0.72, roughness: 0.22, clippingPlanes });
+  const matBrakeCaliper = new THREE.MeshStandardMaterial({ color: 0xF59E0B, metalness: 0.45, roughness: 0.30, clippingPlanes });
   const matTaillight = new THREE.MeshStandardMaterial({
     color: 0xEF4444,
     emissive: 0xDC2626,
-    emissiveIntensity: p.brakingG > 0.2 ? 2.6 : 1.0,
+    emissiveIntensity: p.brakingG > 0.2 ? 3.2 : 1.0,
     roughness: 0.2,
     clippingPlanes
   });
-  const matHeadlight = new THREE.MeshStandardMaterial({
-    color: 0xFFFFFF,
-    emissive: 0xE0F2FE,
-    emissiveIntensity: 1.0,
-    roughness: 0.12,
-    clippingPlanes
-  });
-  const matStrut = new THREE.MeshStandardMaterial({
-    color: 0x64748B,
-    metalness: 0.82,
-    roughness: 0.22,
-    clippingPlanes
-  });
+  const matHeadlight = new THREE.MeshStandardMaterial({ color: 0xFFFFFF, emissive: 0xE0F2FE, emissiveIntensity: 1.0, roughness: 0.12, clippingPlanes });
+  const matStrut = new THREE.MeshStandardMaterial({ color: 0x64748B, metalness: 0.82, roughness: 0.22, clippingPlanes });
 
-  // WARNA CONTROL SURFACES
-  const colSplitter = aeroResult.components.splitter.choked ? 0xEF4444 : 0x06B6D4;
-  const colCanard = 0xF97316;
-  const colDiffuser = aeroResult.components.diffuser.stalled ? 0xEF4444 : 0x8B5CF6;
+  // Warna Control Surfaces (Peka Peta Cp atau Warna Kod Komponen)
+  const useColorMap = vizOptions.showCpMap !== false;
+  const colSplitter = aeroResult.components.splitter.choked ? 0xEF4444 : (useColorMap ? 0x06B6D4 : 0x334155);
+  const colCanard = useColorMap ? 0xF97316 : 0x334155;
+  const colDiffuser = aeroResult.components.diffuser.stalled ? 0xEF4444 : (useColorMap ? 0x8B5CF6 : 0x334155);
   const colWing = aeroResult.components.wing.stalled
     ? 0xEF4444
     : p.airbrakeActive
     ? 0xF59E0B
     : p.drsActive
     ? 0x10B981
-    : 0x2563EB;
+    : (useColorMap ? 0x2563EB : 0x334155);
 
   const matSplitter = new THREE.MeshStandardMaterial({ color: colSplitter, metalness: 0.18, roughness: 0.32, clippingPlanes, clipShadows: true });
   const matCanard = new THREE.MeshStandardMaterial({ color: colCanard, metalness: 0.15, roughness: 0.35, clippingPlanes, clipShadows: true });
   const matDiffuser = new THREE.MeshStandardMaterial({ color: colDiffuser, metalness: 0.18, roughness: 0.35, side: THREE.DoubleSide, clippingPlanes });
   const matWing = new THREE.MeshStandardMaterial({ color: colWing, metalness: 0.20, roughness: 0.28, clippingPlanes, clipShadows: true });
 
+  // Kumpulan Jasad Tersuspensi (Pitch + Roll)
   const chassisGroup = new THREE.Group();
   chassisGroup.position.set(0, hMid, 0);
   chassisGroup.rotation.z = pitchRad;
+  chassisGroup.rotation.x = visualRollRad;
   root.add(chassisGroup);
 
   // =========================================================================
-  // 1. BADAN NISSAN SKYLINE GT-R (R34) — SILUET 3-BOX COUPE + WHEEL ARCH CUTOUTS
+  // 1. BADAN NISSAN SKYLINE GT-R (BNR34) — SILUET 3-BOX + GERBANG RODA
   // =========================================================================
-  // Y pusat roda relatif kepada chassisGroup
   const axleYLocal = wheelRadius - hMid;
-
-  // 1A. Lower Body dengan potongan gerbang roda (wheel arch cutouts) yang bersih!
   const lowerShape = new THREE.Shape();
   lowerShape.moveTo(-2.30, 0.05);
-  lowerShape.lineTo(-2.34, 0.16);    // Bibir bawah bampar hadapan R34
-  lowerShape.lineTo(-2.32, 0.44);    // Muncung hadapan tegak ikonik R34
-  lowerShape.lineTo(-2.22, 0.56);    // Hujung bonet hadapan
-  lowerShape.lineTo(-1.02, 0.72);    // Bonet panjang rata R34 ke pangkal cermin
-  lowerShape.lineTo(1.56, 0.75);     // Garis bahu (beltline) rata & tajam
-  lowerShape.lineTo(2.26, 0.76);     // Dek bonet belakang rata (notchback R34!)
-  lowerShape.lineTo(2.33, 0.62);     // Atas bampar belakang
-  lowerShape.lineTo(2.30, 0.16);     // Bawah bampar belakang
+  lowerShape.lineTo(-2.34, 0.16);
+  lowerShape.lineTo(-2.32, 0.44);
+  lowerShape.lineTo(-2.22, 0.56);
+  lowerShape.lineTo(-1.02, 0.72);
+  lowerShape.lineTo(1.56, 0.75);
+  lowerShape.lineTo(2.26, 0.76);
+  lowerShape.lineTo(2.33, 0.62);
+  lowerShape.lineTo(2.30, 0.16);
 
-  // Potongan ruang Diffuser di belakang
   const diffStartX = Math.max(xRearAxle + archRadius + 0.04, 2.30 - p.diffuserLength / 1000);
   lowerShape.lineTo(diffStartX, 0.04);
-
-  // Potongan gerbang roda BELAKANG (absarc dari kanan ke kiri)
   lowerShape.lineTo(xRearAxle + archRadius, 0.04);
   lowerShape.absarc(xRearAxle, axleYLocal, archRadius, 0, Math.PI, false);
   lowerShape.lineTo(xRearAxle - archRadius, 0.04);
-
-  // Side sill antara roda belakang & hadapan
   lowerShape.lineTo(xFrontAxle + archRadius, 0.04);
-
-  // Potongan gerbang roda HADAPAN (absarc dari kanan ke kiri)
   lowerShape.absarc(xFrontAxle, axleYLocal, archRadius, 0, Math.PI, false);
   lowerShape.lineTo(xFrontAxle - archRadius, 0.04);
-
   lowerShape.lineTo(-2.30, 0.05);
   lowerShape.closePath();
 
@@ -301,21 +268,17 @@ export function buildCarAssembly(aeroResult, vizOptions, clippingPlanes) {
   addCadEdges(lowerMesh, 20, 0x334155, 0.75, clippingPlanes);
   chassisGroup.add(lowerMesh);
 
-  // 1B. Teras Dalaman (Inner Chassis Tub) supaya ruang tayar tidak tembus ke sebelah sana
   const innerTub = new THREE.Mesh(new THREE.BoxGeometry(3.75, 0.62, W - 0.72), matInnerTub);
   innerTub.position.set(0.0, 0.36, 0);
   chassisGroup.add(innerTub);
 
-  // 1C. Kabin / Greenhouse R34 (Tumblehome realistik dengan bumbung rata & C-pillar tajam)
   const cabinW = W - 0.44;
   const cabinShape = new THREE.Shape();
   cabinShape.moveTo(-1.02, 0.69);
-  cabinShape.lineTo(-0.34, 1.22);    // A-pillar R34
-  cabinShape.lineTo(0.60, 1.22);     // Bumbung rata R34
-  cabinShape.lineTo(1.52, 0.74);     // C-pillar landai ke dek bonet
-  cabinShape.lineTo(-1.02, 0.69);
+  cabinShape.lineTo(-0.34, 1.22);
+  cabinShape.lineTo(0.60, 1.22);
+  cabinShape.lineTo(1.52, 0.74);
   cabinShape.closePath();
-
   const cabinGeo = new THREE.ExtrudeGeometry(cabinShape, {
     depth: cabinW,
     bevelEnabled: true,
@@ -329,7 +292,6 @@ export function buildCarAssembly(aeroResult, vizOptions, clippingPlanes) {
   addCadEdges(cabinMesh, 22, 0x334155, 0.75, clippingPlanes);
   chassisGroup.add(cabinMesh);
 
-  // Kaca Kabin (Cermin Hadapan, Belakang & Tingkap Sisi)
   const glassShape = new THREE.Shape();
   glassShape.moveTo(-0.92, 0.74);
   glassShape.lineTo(-0.32, 1.18);
@@ -348,7 +310,6 @@ export function buildCarAssembly(aeroResult, vizOptions, clippingPlanes) {
   addCadEdges(glassMesh, 25, 0x64748B, 0.55, clippingPlanes);
   chassisGroup.add(glassMesh);
 
-  // B-Pillar pemisah tingkap sisi R34 (kiri & kanan)
   [-cabinW / 2 - 0.04, cabinW / 2 + 0.04].forEach((zOff) => {
     const bPillar = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.42, 0.02), matBodyStatic);
     bPillar.position.set(0.34, 0.97, zOff);
@@ -357,32 +318,25 @@ export function buildCarAssembly(aeroResult, vizOptions, clippingPlanes) {
     chassisGroup.add(bPillar);
   });
 
-  // Bumbung atas R34
   const roofCap = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.035, cabinW + 0.02), matBodyStatic);
   roofCap.position.set(0.13, 1.23, 0);
   addCadEdges(roofCap, 20, 0x334155, 0.7, clippingPlanes);
   chassisGroup.add(roofCap);
 
-  // 1D. Perincian Ikonik Skyline GT-R R34 (NACA Hood Duct, Intercooler, Lampu Segi Empat, Quad Taillights)
-  // Liang udara NACA pada bonet hadapan R34
   const nacaDuct = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.022, 0.16), matTrimDark);
   nacaDuct.position.set(-1.68, 0.65, -0.34);
   nacaDuct.rotation.z = -0.12;
   addCadEdges(nacaDuct, 20, 0x0F172A, 0.8, clippingPlanes);
   chassisGroup.add(nacaDuct);
 
-  // Jeriji Hadapan Atas & Bukaan Intercooler Besar R34
   const grilleTop = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.11, 0.72), matTrimDark);
   grilleTop.position.set(-2.34, 0.42, 0);
-  addCadEdges(grilleTop, 20, 0x0F172A, 0.8, clippingPlanes);
   chassisGroup.add(grilleTop);
 
   const intercooler = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.18, 1.08), matTrimDark);
   intercooler.position.set(-2.35, 0.21, 0);
-  addCadEdges(intercooler, 20, 0x0F172A, 0.8, clippingPlanes);
   chassisGroup.add(intercooler);
 
-  // Lampu Hadapan Segi Empat Ikonik R34
   [-0.64, 0.64].forEach((zOff) => {
     const hl = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.11, 0.34), matHeadlight);
     hl.position.set(-2.30, 0.44, zOff);
@@ -390,7 +344,6 @@ export function buildCarAssembly(aeroResult, vizOptions, clippingPlanes) {
     chassisGroup.add(hl);
   });
 
-  // Cermin Sisi R34
   [-1, 1].forEach((side) => {
     const mirror = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.08, 0.15), matBodyStatic);
     mirror.position.set(-0.70, 0.82, side * (cabinW / 2 + 0.14));
@@ -398,7 +351,6 @@ export function buildCarAssembly(aeroResult, vizOptions, clippingPlanes) {
     chassisGroup.add(mirror);
   });
 
-  // Panel Belakang & 4 Lampu Bulat Berkembar Ikonik Skyline R34 (luar besar, dalam kecil)
   const rearPanel = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.22, W - 0.18), matTrimDark);
   rearPanel.position.set(2.34, 0.56, 0);
   chassisGroup.add(rearPanel);
@@ -411,7 +363,6 @@ export function buildCarAssembly(aeroResult, vizOptions, clippingPlanes) {
     chassisGroup.add(tl);
   });
 
-  // Ekzos Besar Tunggal/Kembar di Kiri Belakang R34
   [-0.68, -0.56].forEach((zOff) => {
     const ex = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.044, 0.14, 14), matStrut);
     ex.rotation.z = Math.PI / 2;
@@ -419,26 +370,22 @@ export function buildCarAssembly(aeroResult, vizOptions, clippingPlanes) {
     chassisGroup.add(ex);
   });
 
-  // Side Skirts GT3
   [-W / 2 + 0.02, W / 2 - 0.02].forEach((zOff) => {
     const skirt = new THREE.Mesh(new THREE.BoxGeometry(1.94, 0.06, 0.06), matTrimDark);
     skirt.position.set(0, 0.05, zOff);
-    addCadEdges(skirt, 20, 0x0F172A, 0.7, clippingPlanes);
     chassisGroup.add(skirt);
   });
 
-  // Lantai Rata Bawah
   const flatFloor = new THREE.Mesh(new THREE.BoxGeometry(3.85, 0.02, W - 0.22), matTrimDark);
   flatFloor.position.set(-0.2, 0.02, 0);
   chassisGroup.add(flatFloor);
 
   // =========================================================================
-  // 2. CONTROL SURFACE #1: FRONT SPLITTER (SIAN) & CANARDS (JINGGA)
+  // 2. FRONT SPLITTER & CANARDS
   // =========================================================================
   const L_spl = p.splitterLength / 1000;
   if (L_spl > 0.005) {
-    const splGeo = new THREE.BoxGeometry(L_spl + 0.26, 0.022, W + 0.08);
-    const splMesh = new THREE.Mesh(splGeo, matSplitter);
+    const splMesh = new THREE.Mesh(new THREE.BoxGeometry(L_spl + 0.26, 0.022, W + 0.08), matSplitter);
     splMesh.position.set(-2.33 - L_spl / 2 + 0.12, 0.018, 0);
     splMesh.castShadow = true;
     addCadEdges(splMesh, 20, 0x0F172A, 0.85, clippingPlanes);
@@ -475,7 +422,7 @@ export function buildCarAssembly(aeroResult, vizOptions, clippingPlanes) {
   }
 
   // =========================================================================
-  // 3. CONTROL SURFACE #2: REAR DIFFUSER & STRAKES (UNGU / MERAH STALL)
+  // 3. REAR DIFFUSER & STRAKES
   // =========================================================================
   const L_diff = p.diffuserLength / 1000;
   const W_diff = 1.38;
@@ -509,7 +456,7 @@ export function buildCarAssembly(aeroResult, vizOptions, clippingPlanes) {
   }
 
   // =========================================================================
-  // 4. CONTROL SURFACE #3: REAR WING (BIRU / HIJAU DRS / KUNING AIRBRAKE / MERAH STALL)
+  // 4. REAR WING
   // =========================================================================
   if (p.wingEnabled) {
     const span = p.wingSpan / 1000;
@@ -557,51 +504,75 @@ export function buildCarAssembly(aeroResult, vizOptions, clippingPlanes) {
   }
 
   // =========================================================================
-  // 5. EMPAT RODA & TAYAR SLICK GT3 (DUDUK TEPAT DALAM GERBANG RODA)
+  // 5. EMPAT RODA (DENGAN SUDUT STERENG RODA HADAPAN & GEGELUNG CENGKAMAN DI TAB 4)
   // =========================================================================
+  // Nota orientasi: Hadapan=-X, Kiri=+Z (FL, RL), Kanan=-Z (FR, RR)
   const wheelWidth = 0.29;
   const wheels = [];
-  const wheelPositions = [
-    [xFrontAxle, wheelRadius, -W / 2 + 0.16],
-    [xFrontAxle, wheelRadius,  W / 2 - 0.16],
-    [xRearAxle,  wheelRadius, -W / 2 + 0.16],
-    [xRearAxle,  wheelRadius,  W / 2 - 0.16]
+  const wheelDefs = [
+    { id: 'FL', x: xFrontAxle, z:  W / 2 - 0.16, front: true },
+    { id: 'FR', x: xFrontAxle, z: -W / 2 + 0.16, front: true },
+    { id: 'RL', x: xRearAxle,  z:  W / 2 - 0.16, front: false },
+    { id: 'RR', x: xRearAxle,  z: -W / 2 + 0.16, front: false }
   ];
 
-  wheelPositions.forEach(([wx, wy, wz]) => {
-    const wGroup = new THREE.Group();
-    wGroup.position.set(wx, wy, wz);
+  wheelDefs.forEach(({ id, x, z, front }) => {
+    const steerGroup = new THREE.Group();
+    steerGroup.position.set(x, wheelRadius, z);
+    if (front) steerGroup.rotation.y = visualSteerRad;
+    root.add(steerGroup);
+
+    const spinGroup = new THREE.Group();
+    steerGroup.add(spinGroup);
 
     const tire = new THREE.Mesh(new THREE.CylinderGeometry(wheelRadius, wheelRadius, wheelWidth, 28), matTire);
     tire.rotation.x = Math.PI / 2;
     tire.castShadow = true;
     addCadEdges(tire, 35, 0x334155, 0.45, clippingPlanes);
-    wGroup.add(tire);
+    spinGroup.add(tire);
 
     const rim = new THREE.Mesh(new THREE.CylinderGeometry(wheelRadius * 0.70, wheelRadius * 0.70, wheelWidth + 0.01, 20), matRim);
     rim.rotation.x = Math.PI / 2;
-    wGroup.add(rim);
+    spinGroup.add(rim);
 
-    // 6 Jejari Rim Ikonik R34 (Nismo LMGT4 / TE37 style)
     for (let s = 0; s < 6; s++) {
       const spoke = new THREE.Mesh(new THREE.BoxGeometry(wheelRadius * 1.32, 0.036, wheelWidth + 0.018), matTrimDark);
       spoke.rotation.z = (s * Math.PI) / 6;
-      wGroup.add(spoke);
+      spinGroup.add(spoke);
     }
 
-    root.add(wGroup);
-    wheels.push(wGroup);
+    wheels.push(spinGroup);
 
     const caliper = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.15, 0.07), matBrakeCaliper);
-    caliper.position.set(wx + (wx < 0 ? 0.13 : -0.13), wy + 0.04, wz + (wz > 0 ? 0.10 : -0.10));
-    root.add(caliper);
+    caliper.position.set(front ? 0.13 : -0.13, 0.04, z > 0 ? 0.10 : -0.10);
+    steerGroup.add(caliper);
+
+    // GEGELUNG CENGKAMAN 3D DI ATAS JALAN (Hanya di Tab 4 Dinamik!)
+    if (isDynamicTab) {
+      const wData = dyn.wheels[id];
+      const padRadius = 0.24 + Math.min(0.28, (wData.Fz / 6500) * 0.24);
+      const padColor = wData.saturated ? 0xEF4444 : wData.util >= 0.80 ? 0xF59E0B : 0x10B981;
+
+      const ringGeo = new THREE.RingGeometry(padRadius * 0.72, padRadius, 32);
+      const ringMat = new THREE.MeshBasicMaterial({ color: padColor, side: THREE.DoubleSide, transparent: true, opacity: 0.85 });
+      const ring = new THREE.Mesh(ringGeo, ringMat);
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.set(x, 0.016, z);
+      root.add(ring);
+
+      const discGeo = new THREE.CircleGeometry(padRadius * 0.72 * Math.min(1.0, wData.util), 28);
+      const discMat = new THREE.MeshBasicMaterial({ color: padColor, side: THREE.DoubleSide, transparent: true, opacity: 0.26 });
+      const disc = new THREE.Mesh(discGeo, discMat);
+      disc.rotation.x = -Math.PI / 2;
+      disc.position.set(x, 0.014, z);
+      root.add(disc);
+    }
   });
 
   // =========================================================================
-  // 6. VISUALISASI FIZIK 3D: GARISAN ARUS, PUSARAN, VEKTOR & CALLOUT BADGES (TIADA PERTINDIHAN)
+  // 6. GARISAN ARUS & PUSARAN (STREAMLINES)
   // =========================================================================
   const flowParticles = [];
-
   if (vizOptions.showStreamlines) {
     const streamGroup = new THREE.Group();
     const zOffsets = [-0.52, 0.0, 0.52];
@@ -619,7 +590,7 @@ export function buildCarAssembly(aeroResult, vizOptions, clippingPlanes) {
       const upperCurve = new THREE.CatmullRomCurve3(upperPts);
       streamGroup.add(new THREE.Line(
         new THREE.BufferGeometry().setFromPoints(upperCurve.getPoints(40)),
-        new THREE.LineBasicMaterial({ color: 0x3B82F6, transparent: true, opacity: 0.45 })
+        new THREE.LineBasicMaterial({ color: 0x3B82F6, transparent: true, opacity: isDynamicTab ? 0.26 : 0.45 })
       ));
       flowParticles.push({ curve: upperCurve, t: Math.random(), speed: 0.35 });
 
@@ -636,7 +607,7 @@ export function buildCarAssembly(aeroResult, vizOptions, clippingPlanes) {
       const lowerColor = aeroResult.components.diffuser.stalled ? 0xEF4444 : 0x06B6D4;
       streamGroup.add(new THREE.Line(
         new THREE.BufferGeometry().setFromPoints(lowerCurve.getPoints(36)),
-        new THREE.LineBasicMaterial({ color: lowerColor, transparent: true, opacity: 0.65 })
+        new THREE.LineBasicMaterial({ color: lowerColor, transparent: true, opacity: isDynamicTab ? 0.35 : 0.65 })
       ));
       flowParticles.push({ curve: lowerCurve, t: Math.random(), speed: 0.48 });
     });
@@ -657,7 +628,7 @@ export function buildCarAssembly(aeroResult, vizOptions, clippingPlanes) {
         }
         streamGroup.add(new THREE.Line(
           new THREE.BufferGeometry().setFromPoints(vPts),
-          new THREE.LineBasicMaterial({ color: 0x8B5CF6, transparent: true, opacity: 0.45 })
+          new THREE.LineBasicMaterial({ color: 0x8B5CF6, transparent: true, opacity: isDynamicTab ? 0.25 : 0.45 })
         ));
       });
     }
@@ -673,15 +644,18 @@ export function buildCarAssembly(aeroResult, vizOptions, clippingPlanes) {
     root.add(streamGroup);
   }
 
-  // Penanda 3D CoG vs CoP, Vektor Daya & 4 Callout Badges yang terpisah kemas
+  // =========================================================================
+  // 7. VISUALISASI FIZIK KONTEKSTUAL: TAB 4 DINAMIK VS TAB 1-3 AERO STUDIO
+  // =========================================================================
+  const vecGroup = new THREE.Group();
+
+  // Sfera CoG & CoP sentiasa ditunjukkan jika Vektor aktif
+  const xCoG = xFrontAxle + (aeroResult.cogFromFrontPct / 100) * WB;
+  const xCoP = xFrontAxle + (aeroResult.copFromFrontPct / 100) * WB;
+
   if (vizOptions.showVectors) {
-    const vecGroup = new THREE.Group();
-
-    const xCoG = xFrontAxle + (aeroResult.cogFromFrontPct / 100) * WB;
-    const xCoP = xFrontAxle + (aeroResult.copFromFrontPct / 100) * WB;
-
     const cogMarker = new THREE.Mesh(
-      new THREE.SphereGeometry(0.075, 16, 16),
+      new THREE.SphereGeometry(0.072, 16, 16),
       new THREE.MeshStandardMaterial({ color: 0xF59E0B, emissive: 0xD97706, emissiveIntensity: 0.5 })
     );
     cogMarker.position.set(xCoG, hMid + 1.36, 0);
@@ -689,7 +663,7 @@ export function buildCarAssembly(aeroResult, vizOptions, clippingPlanes) {
 
     const copHex = (!aeroResult.aeroBalanceValid || aeroResult.aeroBalanceFrontPct > 53.5) ? '#EF4444' : '#06B6D4';
     const copMarker = new THREE.Mesh(
-      new THREE.SphereGeometry(0.075, 16, 16),
+      new THREE.SphereGeometry(0.072, 16, 16),
       new THREE.MeshStandardMaterial({ color: copHex, emissive: copHex, emissiveIntensity: 0.5 })
     );
     copMarker.position.set(xCoP, hMid + 1.36, 0);
@@ -700,72 +674,176 @@ export function buildCarAssembly(aeroResult, vizOptions, clippingPlanes) {
       new THREE.LineBasicMaterial({ color: 0x0F172A })
     ));
 
-    // Vektor Downforce & Drag
-    const scaleDF = 0.00038;
-    const lenF = Math.max(0.22, Math.min(1.45, Math.abs(aeroResult.F_df_front) * scaleDF));
-    vecGroup.add(new THREE.ArrowHelper(new THREE.Vector3(0, aeroResult.F_df_front >= 0 ? -1 : 1, 0), new THREE.Vector3(xFrontAxle, 1.50, 0), lenF, 0x10B981, 0.15, 0.09));
+    if (isDynamicTab) {
+      // --- MOD TAB 4 DINAMIK (GAYA aero-ebon: LALUAN LENGKUNG + DAYA MEMUSAT + VEKTOR BREK/AWD) ---
+      if (dyn.ayG > 0.05) {
+        // 1. Garis Laluan Sasaran (putus-putus kelabu) & Laluan Sebenar (lengkung oren/hijau/merah)
+        const baseCurv = 0.085 + Math.min(0.14, dyn.ayG * 0.075);
+        // pathDeviation > 0 (Understeer) = lengkung sebenar lebih rata (melebar ke -Z)
+        // pathDeviation < 0 (Oversteer)  = lengkung sebenar lebih tajam ke +Z
+        const actualCurv = Math.max(0.02, baseCurv * (1 - dyn.pathDeviation * 0.42));
 
-    const lenR = Math.max(0.22, Math.min(1.45, Math.abs(aeroResult.F_df_rear) * scaleDF));
-    vecGroup.add(new THREE.ArrowHelper(new THREE.Vector3(0, aeroResult.F_df_rear >= 0 ? -1 : 1, 0), new THREE.Vector3(xRearAxle, 1.50, 0), lenR, 0x10B981, 0.15, 0.09));
+        const targetPts = [];
+        const actualPts = [];
+        for (let i = 0; i <= 28; i++) {
+          const s = (i / 28) * 4.6; // jarak ke hadapan (-X) dari pusat kereta
+          const xPos = -1.1 - s;
+          targetPts.push(new THREE.Vector3(xPos, 0.025, baseCurv * s * s));
+          actualPts.push(new THREE.Vector3(xPos, 0.04, actualCurv * s * s));
+        }
 
-    const lenDrag = Math.max(0.30, Math.min(1.65, aeroResult.totalDrag * 0.00055));
-    vecGroup.add(new THREE.ArrowHelper(new THREE.Vector3(1, 0, 0), new THREE.Vector3(2.42, 0.78, 0), lenDrag, 0xEF4444, 0.17, 0.10));
+        const targetLine = new THREE.Line(
+          new THREE.BufferGeometry().setFromPoints(targetPts),
+          new THREE.LineDashedMaterial({ color: 0x64748B, dashSize: 0.22, gapSize: 0.14 })
+        );
+        targetLine.computeLineDistances();
+        vecGroup.add(targetLine);
 
-    // 1. Callout Front Aero (Kiri Hadapan)
-    const frontDF = aeroResult.components.splitter.df + aeroResult.components.canards.df;
-    addCalloutWithLeader(
-      vecGroup,
-      new THREE.Vector3(-2.30, hMid + 0.12, 0.65),
-      new THREE.Vector3(-2.85, hMid + 0.85, 1.25),
-      aeroResult.components.splitter.choked ? 'FRONT AERO · CHOKED!' : 'FRONT SPLITTER + CANARDS',
-      `${frontDF.toFixed(0)} N  (h=${aeroResult.hf_dyn_mm.toFixed(0)}mm)`,
-      aeroResult.components.splitter.choked ? '#EF4444' : '#06B6D4'
-    );
+        const actualCol = dyn.criticalWheel.saturated || dyn.pathDeviation < -0.35
+          ? 0xEF4444
+          : dyn.pathDeviation > 0.35
+          ? 0xF59E0B
+          : 0x10B981;
 
-    // 2. Callout Aero Balance (Atas Bumbung Tengah)
-    const balAccent = aeroResult.status === 'danger' ? '#EF4444' : aeroResult.status === 'warn' ? '#F59E0B' : '#10B981';
-    addCalloutWithLeader(
-      vecGroup,
-      new THREE.Vector3((xCoG + xCoP) * 0.5, hMid + 1.42, 0),
-      new THREE.Vector3(-0.15, hMid + 2.02, 0),
-      `AERO: ${aeroResult.balanceVerdict.split(' (')[0].toUpperCase()}`,
-      `${aeroResult.aeroBalanceLabel} · DF ${aeroResult.downforceKgf.toFixed(0)} kgf`,
-      balAccent
-    );
+        // Paip 3D nipis untuk laluan sebenar supaya sangat jelas (macam garis oren aero-ebon)
+        const actualCurve = new THREE.CatmullRomCurve3(actualPts);
+        const tubeGeo = new THREE.TubeGeometry(actualCurve, 32, 0.042, 8, false);
+        vecGroup.add(new THREE.Mesh(tubeGeo, new THREE.MeshBasicMaterial({ color: actualCol })));
 
-    // 3. Callout Rear Wing (Atas Belakang Kanan — Jauh daripada Diffuser!)
-    if (p.wingEnabled) {
-      const wingYTop = hMid + 0.78 + p.wingHeight / 1000;
-      const wTitle = aeroResult.components.wing.stalled
-        ? 'REAR WING · STALL!'
-        : p.airbrakeActive
-        ? 'REAR WING · AIRBRAKE'
-        : p.drsActive
-        ? 'REAR WING · DRS AKTIF'
-        : `REAR WING (${aeroResult.components.wing.effAoA.toFixed(1)}°)`;
-      const wHex = aeroResult.components.wing.stalled ? '#EF4444' : p.airbrakeActive ? '#F59E0B' : p.drsActive ? '#10B981' : '#2563EB';
-      addCalloutWithLeader(
-        vecGroup,
-        new THREE.Vector3(2.18, wingYTop + 0.08, -0.55),
-        new THREE.Vector3(2.25, wingYTop + 0.88, -1.35),
-        wTitle,
-        `${aeroResult.components.wing.df.toFixed(0)} N · CL ${aeroResult.components.wing.cl.toFixed(2)}`,
-        wHex
-      );
+        // Kepala anak panah di hujung laluan sebenar
+        const endPt = actualPts[actualPts.length - 1];
+        const prevEnd = actualPts[actualPts.length - 2];
+        const tanDir = endPt.clone().sub(prevEnd).normalize();
+        vecGroup.add(new THREE.ArrowHelper(tanDir, endPt.clone().sub(tanDir.clone().multiplyScalar(0.3)), 0.55, actualCol, 0.28, 0.18));
+
+        // 2. Anak Panah Daya Memusat (F_c menunjuk ke pusat selekoh +Z)
+        const lenFc = Math.max(0.7, Math.min(2.2, dyn.ayG * 1.15));
+        vecGroup.add(new THREE.ArrowHelper(new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 0.85, 0.2), lenFc, 0x0284C7, 0.24, 0.14));
+
+        // Jika Oversteer, lukis anak panah amaran hanyutan ekor ke arah luar (-Z)
+        if (dyn.pathDeviation < -0.35) {
+          vecGroup.add(new THREE.ArrowHelper(new THREE.Vector3(0, 0, -1), new THREE.Vector3(xRearAxle, 0.55, -0.5), 1.15, 0xEF4444, 0.24, 0.14));
+        }
+      } else {
+        // Lurus Laju: Laluan lurus ke hadapan (-X)
+        const straightPts = [new THREE.Vector3(-2.4, 0.04, 0), new THREE.Vector3(-5.8, 0.04, 0)];
+        const tubeGeo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(straightPts), 12, 0.04, 8, false);
+        vecGroup.add(new THREE.Mesh(tubeGeo, new THREE.MeshBasicMaterial({ color: 0x2563EB })));
+        vecGroup.add(new THREE.ArrowHelper(new THREE.Vector3(-1, 0, 0), new THREE.Vector3(-5.6, 0.04, 0), 0.5, 0x2563EB, 0.28, 0.18));
+      }
+
+      // Vektor Brek (Merah ke belakang) atau Pecutan AWD (Hijau ke hadapan)
+      if (dyn.axG < -0.15) {
+        const lenBrk = Math.min(2.1, Math.abs(dyn.axG) * 1.1);
+        vecGroup.add(new THREE.ArrowHelper(new THREE.Vector3(1, 0, 0), new THREE.Vector3(2.45, 0.65, 0), lenBrk, 0xEF4444, 0.24, 0.14));
+      } else if (dyn.axG > 0.1) {
+        const lenAcc = Math.min(1.8, dyn.axG * 1.6);
+        vecGroup.add(new THREE.ArrowHelper(new THREE.Vector3(-1, 0, 0), new THREE.Vector3(-2.55, 0.55, 0), lenAcc, 0x10B981, 0.24, 0.14));
+      }
+    } else {
+      // --- MOD TAB 1-3: VEKTOR DOWNFORCE & DRAG PIAWAI ---
+      const scaleDF = 0.00038;
+      const lenF = Math.max(0.22, Math.min(1.45, Math.abs(aeroResult.F_df_front) * scaleDF));
+      vecGroup.add(new THREE.ArrowHelper(new THREE.Vector3(0, aeroResult.F_df_front >= 0 ? -1 : 1, 0), new THREE.Vector3(xFrontAxle, 1.50, 0), lenF, 0x10B981, 0.15, 0.09));
+
+      const lenR = Math.max(0.22, Math.min(1.45, Math.abs(aeroResult.F_df_rear) * scaleDF));
+      vecGroup.add(new THREE.ArrowHelper(new THREE.Vector3(0, aeroResult.F_df_rear >= 0 ? -1 : 1, 0), new THREE.Vector3(xRearAxle, 1.50, 0), lenR, 0x10B981, 0.15, 0.09));
+
+      const lenDrag = Math.max(0.30, Math.min(1.65, aeroResult.totalDrag * 0.00055));
+      vecGroup.add(new THREE.ArrowHelper(new THREE.Vector3(1, 0, 0), new THREE.Vector3(2.42, 0.78, 0), lenDrag, 0xEF4444, 0.17, 0.10));
     }
-
-    // 4. Callout Rear Diffuser (Bawah Belakang — Sisi Kanan Bawah supaya 100% tidak bertindih!)
-    addCalloutWithLeader(
-      vecGroup,
-      new THREE.Vector3(2.30, hMid + 0.14, 0.55),
-      new THREE.Vector3(2.95, hMid + 0.42, 1.35),
-      aeroResult.components.diffuser.stalled ? `DIFFUSER ${p.diffuserAngle.toFixed(1)}° · STALL!` : `REAR DIFFUSER (${p.diffuserAngle.toFixed(1)}°)`,
-      `${aeroResult.components.diffuser.df.toFixed(0)} N · DRAG ${aeroResult.totalDrag.toFixed(0)} N`,
-      aeroResult.components.diffuser.stalled ? '#EF4444' : '#8B5CF6'
-    );
-
-    root.add(vecGroup);
   }
 
+  // --- LABEL 3D TERAPUNG (KONTEKSTUAL MENGIKUT TAB!) ---
+  if (showLabels) {
+    if (isDynamicTab) {
+      // HANYA 3 LABEL FOKUS PEMANDUAN DI TAB 4 (TIADA LABEL KOMPONEN YANG MENGELIRUKAN)
+      const pathHex = dyn.criticalWheel.saturated || dyn.pathDeviation < -0.35 ? '#EF4444' : dyn.pathDeviation > 0.35 ? '#F59E0B' : '#10B981';
+      const rText = Number.isFinite(dyn.turnRadius_m) ? `R=${Math.round(dyn.turnRadius_m)}m` : 'LURUS';
+      addCalloutWithLeader(
+        vecGroup,
+        new THREE.Vector3(-2.6, 0.15, dyn.ayG > 0.05 ? 0.35 : 0),
+        new THREE.Vector3(-3.0, 1.15, 1.25),
+        `LALUAN: ${dyn.handlingState.toUpperCase()}`,
+        `${rText} · K_us ${aeroResult.kusCurrent >= 0 ? '+' : ''}${aeroResult.kusCurrent.toFixed(2)} °/g`,
+        pathHex
+      );
+
+      addCalloutWithLeader(
+        vecGroup,
+        new THREE.Vector3(0, hMid + 1.38, 0),
+        new THREE.Vector3(0.1, hMid + 2.05, 0),
+        dyn.ayG > 0.05 ? `DAYA MEMUSAT (${dyn.ayG.toFixed(2)}G)` : `KELAJUAN LURUS (${p.speedKmh} KM/J)`,
+        dyn.ayG > 0.05
+          ? `Roll ${dyn.rollAngleDeg.toFixed(1)}° · LLTD ${aeroResult.lltdFrontPct.toFixed(0)}% F`
+          : `DF ${aeroResult.downforceKgf.toFixed(0)} kgf · h_f ${aeroResult.hf_dyn_mm.toFixed(0)}mm`,
+        '#0284C7'
+      );
+
+      const cw = dyn.criticalWheel;
+      const cwDef = wheelDefs.find((d) => d.id === cw.id) || wheelDefs[1];
+      const cwHex = cw.saturated ? '#EF4444' : cw.util >= 0.80 ? '#F59E0B' : '#10B981';
+      addCalloutWithLeader(
+        vecGroup,
+        new THREE.Vector3(cwDef.x, 0.35, cwDef.z),
+        new THREE.Vector3(cwDef.x + 1.25, 1.35, cwDef.z < 0 ? -1.45 : 1.45),
+        `TAYAR KRITIKAL: ${cw.id} (${cw.saturated ? 'TEPU!' : 'CENGKAM'})`,
+        `${Math.round(cw.util * 100)}% Had · Fz ${(cw.Fz / 1000).toFixed(1)} kN`,
+        cwHex
+      );
+    } else {
+      // MOD TAB 1-3: 4 LABEL KOMPONEN AERO
+      const frontDF = aeroResult.components.splitter.df + aeroResult.components.canards.df;
+      addCalloutWithLeader(
+        vecGroup,
+        new THREE.Vector3(-2.30, hMid + 0.12, 0.65),
+        new THREE.Vector3(-2.85, hMid + 0.85, 1.25),
+        aeroResult.components.splitter.choked ? 'FRONT AERO · CHOKED!' : 'FRONT SPLITTER + CANARDS',
+        `${frontDF.toFixed(0)} N  (h=${aeroResult.hf_dyn_mm.toFixed(0)}mm)`,
+        aeroResult.components.splitter.choked ? '#EF4444' : '#06B6D4'
+      );
+
+      const balAccent = aeroResult.status === 'danger' ? '#EF4444' : aeroResult.status === 'warn' ? '#F59E0B' : '#10B981';
+      addCalloutWithLeader(
+        vecGroup,
+        new THREE.Vector3((xCoG + xCoP) * 0.5, hMid + 1.42, 0),
+        new THREE.Vector3(-0.15, hMid + 2.02, 0),
+        `AERO: ${aeroResult.balanceVerdict.split(' (')[0].toUpperCase()}`,
+        `${aeroResult.aeroBalanceLabel} · DF ${aeroResult.downforceKgf.toFixed(0)} kgf`,
+        balAccent
+      );
+
+      if (p.wingEnabled) {
+        const wingYTop = hMid + 0.78 + p.wingHeight / 1000;
+        const wTitle = aeroResult.components.wing.stalled
+          ? 'REAR WING · STALL!'
+          : p.airbrakeActive
+          ? 'REAR WING · AIRBRAKE'
+          : p.drsActive
+          ? 'REAR WING · DRS AKTIF'
+          : `REAR WING (${aeroResult.components.wing.effAoA.toFixed(1)}°)`;
+        const wHex = aeroResult.components.wing.stalled ? '#EF4444' : p.airbrakeActive ? '#F59E0B' : p.drsActive ? '#10B981' : '#2563EB';
+        addCalloutWithLeader(
+          vecGroup,
+          new THREE.Vector3(2.18, wingYTop + 0.08, -0.55),
+          new THREE.Vector3(2.25, wingYTop + 0.88, -1.35),
+          wTitle,
+          `${aeroResult.components.wing.df.toFixed(0)} N · CL ${aeroResult.components.wing.cl.toFixed(2)}`,
+          wHex
+        );
+      }
+
+      addCalloutWithLeader(
+        vecGroup,
+        new THREE.Vector3(2.30, hMid + 0.14, 0.55),
+        new THREE.Vector3(2.95, hMid + 0.42, 1.35),
+        aeroResult.components.diffuser.stalled ? `DIFFUSER ${p.diffuserAngle.toFixed(1)}° · STALL!` : `REAR DIFFUSER (${p.diffuserAngle.toFixed(1)}°)`,
+        `${aeroResult.components.diffuser.df.toFixed(0)} N · DRAG ${aeroResult.totalDrag.toFixed(0)} N`,
+        aeroResult.components.diffuser.stalled ? '#EF4444' : '#8B5CF6'
+      );
+    }
+  }
+
+  root.add(vecGroup);
   return { root, wheels, flowParticles };
 }

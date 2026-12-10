@@ -1,4 +1,4 @@
-// Penjana Graf SVG Vektor 2D v8 (Profil Cp, Trade-Off, Gradien Bawah-Kemudi Kus(V) & Bulatan Geseran 4 Tayar)
+// Penjana Graf SVG Vektor 2D v9 (Profil Cp, Trade-Off, Kus(V) & Bulatan Geseran 4 Tayar Bersih Tanpa Pertindihan)
 
 export function renderCpProfileSVG(cpProfile, refCpProfile, isDiffuserStalled) {
   const W = 280, H = 122;
@@ -78,10 +78,6 @@ export function renderTradeoffSVG(curvePts, currentRes, refRes) {
   </svg>`;
 }
 
-/**
- * Plot Gradien Bawah-Kemudi K_us(V) merentasi 60 - 300 km/j (Fasa 1 v8)
- * K_us > 0 = Understeer (Stabil) | K_us = 0 = Neutral Steer | K_us < 0 = Oversteer Aerodinamik!
- */
 export function renderKusCurveSVG(kusCurve, refKusCurve, currentRes) {
   const W = 280, H = 122;
   const padL = 34, padR = 10, padT = 16, padB = 22;
@@ -107,28 +103,20 @@ export function renderKusCurveSVG(kusCurve, refKusCurve, currentRes) {
 
   return `
   <svg viewBox="0 0 ${W} ${H}" class="w-full h-auto select-none">
-    <!-- Zon Oversteer (K_us < 0) -->
     <rect x="${padL}" y="${yZero.toFixed(1)}" width="${plotW}" height="${(padT + plotH - yZero).toFixed(1)}" fill="rgba(239,68,68,0.08)"/>
-    <!-- Zon Understeer Stabil (K_us > 0) -->
     <rect x="${padL}" y="${padT}" width="${plotW}" height="${(yZero - padT).toFixed(1)}" fill="rgba(16,185,129,0.06)"/>
-
-    <!-- Garis Neutral Steer (K_us = 0) -->
     <line x1="${padL}" y1="${yZero.toFixed(1)}" x2="${W - padR}" y2="${yZero.toFixed(1)}" stroke="#475569" stroke-dasharray="4,2" stroke-width="1.2"/>
     <line x1="${padL}" y1="${yMap(0.5).toFixed(1)}" x2="${W - padR}" y2="${yMap(0.5).toFixed(1)}" stroke="#E2E8F0" stroke-width="1"/>
     <line x1="${padL}" y1="${yMap(-0.4).toFixed(1)}" x2="${W - padR}" y2="${yMap(-0.4).toFixed(1)}" stroke="#E2E8F0" stroke-width="1"/>
-
     ${refPath ? `<path d="${refPath}" fill="none" stroke="#9333EA" stroke-width="1.4" stroke-dasharray="4,2"/>` : ''}
     <path d="${mainPath}" fill="none" stroke="${lineCol}" stroke-width="2.1" stroke-linecap="round"/>
     ${crossBadge}
     <circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="4.5" fill="${lineCol}" stroke="#FFFFFF" stroke-width="1.5"/>
-
     <text x="${padL - 4}" y="${yMap(0.5) + 3}" text-anchor="end" font-size="8" fill="#64748B">+0.5</text>
     <text x="${padL - 4}" y="${yZero + 3}" text-anchor="end" font-size="8" font-weight="700" fill="#334155">0.0</text>
     <text x="${padL - 4}" y="${yMap(-0.4) + 3}" text-anchor="end" font-size="8" fill="#64748B">-0.4</text>
-
     <text x="${padL + 4}" y="${padT + 9}" font-size="7.5" font-weight="600" fill="#059669">Understeer (+)</text>
     <text x="${padL + 4}" y="${padT + plotH - 3}" font-size="7.5" font-weight="600" fill="#DC2626">Oversteer (−)</text>
-
     <text x="${xMap(60)}" y="${H - 6}" text-anchor="start" font-size="8" fill="#64748B">60</text>
     <text x="${xMap(180)}" y="${H - 6}" text-anchor="middle" font-size="8" fill="#64748B">180</text>
     <text x="${xMap(300)}" y="${H - 6}" text-anchor="end" font-size="8" fill="#64748B">300 km/j</text>
@@ -139,47 +127,48 @@ export function renderKusCurveSVG(kusCurve, refKusCurve, currentRes) {
 }
 
 /**
- * Bulatan Cengkaman 4 Tayar (G-G Friction Circles: FL, FR, RL, RR)
- * Saiz bulatan luar diskala mengikut beban menegak dinamik F_z (menunjukkan pengembangan cengkaman oleh downforce!)
+ * Bulatan Cengkaman 4 Tayar (G-G Friction Circles) — Susun atur lapang, SIFAR pertindihan teks!
  */
 export function renderFrictionCirclesSVG(dynamics4W) {
-  const W = 280, H = 136;
+  const W = 280, H = 160;
   const wList = [
-    { w: dynamics4W.wheels.FL, cx: 74,  cy: 42, lbl: 'FL (Depan Kiri)' },
-    { w: dynamics4W.wheels.FR, cx: 206, cy: 42, lbl: 'FR (Depan Kanan)' },
-    { w: dynamics4W.wheels.RL, cx: 74,  cy: 102, lbl: 'RL (Blkg Kiri)' },
-    { w: dynamics4W.wheels.RR, cx: 206, cy: 102, lbl: 'RR (Blkg Kanan)' }
+    { w: dynamics4W.wheels.FL, cx: 66,  cy: 58 },
+    { w: dynamics4W.wheels.FR, cx: 214, cy: 58 },
+    { w: dynamics4W.wheels.RL, cx: 66,  cy: 122 },
+    { w: dynamics4W.wheels.RR, cx: 214, cy: 122 }
   ];
 
-  const drawOne = ({ w, cx, cy, lbl }) => {
-    // Jejari bulatan luar: 14px hingga 25px mengikut F_z (1500N..7500N)
-    const r = Math.max(13, Math.min(25, 13 + ((w.Fz - 1500) / 6000) * 12));
-    const clampU = Math.min(1.15, w.util);
-    const angle = Math.atan2(-w.ux, w.uy); // +Y kanan (sisi), +X atas (pecut), -X bawah (brek)
-    const vx = cx + Math.cos(angle) * r * Math.min(1.05, clampU);
-    const vy = cy + Math.sin(angle) * r * Math.min(1.05, clampU);
+  const drawOne = ({ w, cx, cy }) => {
+    const r = Math.max(12, Math.min(20, 12 + ((w.Fz - 1500) / 6000) * 8));
+    const clampU = Math.min(1.12, w.util);
+    const angle = Math.atan2(-w.ux, w.uy);
+    const vx = cx + Math.cos(angle) * r * Math.min(1.02, clampU);
+    const vy = cy + Math.sin(angle) * r * Math.min(1.02, clampU);
 
     const col = w.util >= 0.98 ? '#EF4444' : w.util >= 0.80 ? '#F59E0B' : '#10B981';
-    const fillBg = w.util >= 0.98 ? 'rgba(239,68,68,0.14)' : 'rgba(15,23,42,0.04)';
+    const fillBg = w.util >= 0.98 ? 'rgba(239,68,68,0.14)' : 'rgba(15,23,42,0.035)';
 
     return `
       <circle cx="${cx}" cy="${cy}" r="${r.toFixed(1)}" fill="${fillBg}" stroke="${col}" stroke-width="1.6"/>
       <line x1="${(cx - r).toFixed(1)}" y1="${cy}" x2="${(cx + r).toFixed(1)}" y2="${cy}" stroke="#CBD5E1" stroke-width="0.7"/>
       <line x1="${cx}" y1="${(cy - r).toFixed(1)}" x2="${cx}" y2="${(cy + r).toFixed(1)}" stroke="#CBD5E1" stroke-width="0.7"/>
       <line x1="${cx}" y1="${cy}" x2="${vx.toFixed(1)}" y2="${vy.toFixed(1)}" stroke="${col}" stroke-width="2.2" stroke-linecap="round"/>
-      <circle cx="${vx.toFixed(1)}" cy="${vy.toFixed(1)}" r="2.8" fill="${col}"/>
-      <text x="${cx}" y="${(cy - r - 4).toFixed(1)}" text-anchor="middle" font-size="7.5" font-weight="700" fill="#334155">${w.id} · ${(w.Fz / 1000).toFixed(1)}kN</text>
-      <text x="${cx}" y="${(cy + r + 9).toFixed(1)}" text-anchor="middle" font-size="7.5" font-weight="700" fill="${col}">${Math.round(w.util * 100)}%${w.saturated ? ' TEPU!' : ''}</text>
+      <circle cx="${vx.toFixed(1)}" cy="${vy.toFixed(1)}" r="2.6" fill="${col}"/>
+      <text x="${cx}" y="${(cy - r - 5).toFixed(1)}" text-anchor="middle" font-size="7.6" font-weight="700" fill="#334155">${w.id} · ${(w.Fz / 1000).toFixed(1)}kN</text>
+      <text x="${cx}" y="${(cy + r + 10).toFixed(1)}" text-anchor="middle" font-size="7.6" font-weight="700" fill="${col}">${Math.round(w.util * 100)}%${w.saturated ? ' TEPU!' : ''}</text>
     `;
   };
 
   return `
   <svg viewBox="0 0 ${W} ${H}" class="w-full h-auto select-none">
-    <!-- Garis casis tengah -->
-    <rect x="122" y="34" width="36" height="74" rx="8" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="1"/>
-    <text x="140" y="68" text-anchor="middle" font-size="7.5" font-weight="700" fill="#64748B">R34</text>
-    <text x="140" y="79" text-anchor="middle" font-size="6.8" fill="#94A3B8">GT3</text>
+    <!-- Jalur Tajuk Bersih di Atas (dipisahkan dengan garis halus) -->
+    <rect x="4" y="2" width="${W - 8}" height="17" rx="5" fill="#F1F5F9"/>
+    <text x="${W / 2}" y="13.5" text-anchor="middle" font-size="8.0" font-weight="700" fill="#334155">${dynamics4W.modeLabel}</text>
+    <!-- Siluet casis tengah -->
+    <rect x="121" y="48" width="38" height="84" rx="9" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.1"/>
+    <text x="140" y="86" text-anchor="middle" font-size="8" font-weight="700" fill="#475569">BNR34</text>
+    <text x="140" y="97" text-anchor="middle" font-size="7" fill="#94A3B8">GT3</text>
+    <text x="140" y="44" text-anchor="middle" font-size="6.8" font-weight="600" fill="#64748B">▲ DEPAN</text>
     ${wList.map(drawOne).join('')}
-    <text x="140" y="10" text-anchor="middle" font-size="7.8" font-weight="600" fill="#475569">${dynamics4W.modeLabel}</text>
   </svg>`;
 }
