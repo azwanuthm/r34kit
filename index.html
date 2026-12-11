@@ -400,9 +400,10 @@
     <!-- 1. PANEL ANALISIS GRAF 2D (ATAS) -->
     <div class="bg-white/92 backdrop-blur-md rounded-2xl border border-slate-200/90 shadow-lg p-2.5 space-y-1.5 shrink-0">
       <div class="flex items-center justify-between gap-1.5">
-        <div class="grid grid-cols-2 gap-1 p-0.5 bg-slate-100 rounded-lg text-[10.5px] font-bold flex-1">
-          <button data-charttab="aero" class="chart-tab-btn py-1 rounded-md bg-white text-blue-600 shadow-sm transition">Aero &amp; Trade-Off</button>
-          <button data-charttab="dyn" class="chart-tab-btn py-1 rounded-md text-slate-600 hover:text-slate-900 transition">K<sub>us</sub> &amp; 4 Tayar</button>
+        <div class="grid grid-cols-3 gap-0.5 p-0.5 bg-slate-100 rounded-lg text-[10px] font-bold flex-1">
+          <button data-charttab="aero" class="chart-tab-btn py-1 rounded-md bg-white text-blue-600 shadow-sm transition">Aero</button>
+          <button data-charttab="dyn" class="chart-tab-btn py-1 rounded-md text-slate-600 hover:text-slate-900 transition">Dinamik</button>
+          <button data-charttab="lap" class="chart-tab-btn py-1 rounded-md text-slate-600 hover:text-slate-900 transition">Litar v(s)</button>
         </div>
         <button id="btn-lock-ref" class="px-2 py-1 rounded-lg bg-purple-600 hover:bg-purple-700 text-white text-[10px] font-semibold transition shrink-0">
           Kunci (A)
@@ -429,6 +430,26 @@
         <div>
           <div class="text-[10.2px] font-semibold text-slate-500 mb-0.5">2. Bulatan Cengkaman 4 Tayar (Pacejka MF 5.2)</div>
           <div id="chart-friction" class="bg-slate-50/80 rounded-xl border border-slate-100 p-1"></div>
+        </div>
+      </div>
+
+      <div id="chart-pane-lap" class="hidden space-y-1.5">
+        <div class="grid grid-cols-3 gap-1 text-[10px] font-bold">
+          <button type="button" data-track="fuji" class="track-pill-btn py-1 rounded-lg border border-blue-600 bg-blue-600 text-white transition">Fuji (4.56k)</button>
+          <button type="button" data-track="sepang" class="track-pill-btn py-1 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 transition">Sepang (5.54k)</button>
+          <button type="button" data-track="suzuka" class="track-pill-btn py-1 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 transition">Suzuka (5.81k)</button>
+        </div>
+        <div id="lap-trace-readout" class="px-2 py-1 rounded-lg bg-slate-900 text-slate-100 font-mono text-[9.5px] flex items-center justify-between gap-1">
+          <span>Fuji Speedway · Hover graf untuk telemetri</span>
+          <span class="text-sky-300 font-bold">--</span>
+        </div>
+        <div>
+          <div class="text-[10px] font-semibold text-slate-500 mb-0.5">1. Surihan Halaju 3-Fasa v(s) (km/j vs Jarak)</div>
+          <div id="chart-lap-speed" class="bg-slate-50/80 rounded-xl border border-slate-100 p-1"></div>
+        </div>
+        <div>
+          <div id="lbl-lap-bottom" class="text-[10px] font-semibold text-slate-500 mb-0.5">2. Pecahan Fasa &amp; Masa Sektor (S1–S3)</div>
+          <div id="chart-lap-delta" class="bg-slate-50/80 rounded-xl border border-slate-100 p-1"></div>
         </div>
       </div>
     </div>

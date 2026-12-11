@@ -1,4 +1,4 @@
-// Penjana Laporan Perbandingan & Pembelajaran Kendiri Lengkap (.html), Data (.csv), Parameter (.txt), & Eksport .STL (v17)
+// Penjana Laporan Perbandingan & Pembelajaran Kendiri Lengkap (.html), Data (.csv), Parameter (.txt), & Eksport .STL (v18)
 import { STLExporter } from 'three/examples/jsm/exporters/STLExporter.js';
 import { CAR_SPECS, WING_PROFILES, TRACK_SCENARIOS } from './presets.js';
 import { solveCarAero, computeSpeedSweep } from './aeroPhysics.js';
@@ -48,7 +48,7 @@ export function exportParamsTXT(res) {
   const sc = TRACK_SCENARIOS[p.activeScenario] || TRACK_SCENARIOS.corner;
   const surfLabel = p.trackSurface === 'wet' ? 'Basah (Wet mu x 0.65)' : p.trackSurface === 'bumpy' ? 'Beralun (Bumpy)' : 'Licin (Smooth)';
   const lines = [
-    '=== STUDIO CAD AERODINAMIK & DINAMIK KERETA GT3 (NISSAN SKYLINE GT-R BNR34) — v17 ===',
+    '=== STUDIO CAD AERODINAMIK & DINAMIK KERETA GT3 (NISSAN SKYLINE GT-R BNR34) — v18 ===',
     `Tarikh                : ${new Date().toLocaleString('ms-MY')}`,
     `Mod Penyelesai Enjin  : ${res.isWindTunnel ? 'Terowong Angin Statik (Tab 1/2)' : 'Dinamik 5-Bidang Penuh (Tab 3/4)'}`,
     '',
@@ -101,9 +101,12 @@ export function exportParamsTXT(res) {
     ...(res.virtualLaps ? [
       '',
       '[3. ANGGARAN MASA PUSINGAN 3 LITAR MAYA (FORWARD-BACKWARD POINT-MASS)]',
-      `Fuji   (4.56 km)      : ${res.virtualLaps.fuji.formatted} (Selekoh ${res.virtualLaps.fuji.cornerSec.toFixed(1)}s, Lurus/Brek ${res.virtualLaps.fuji.straightSec.toFixed(1)}s, V_peak ${res.virtualLaps.fuji.vPeakKmh.toFixed(0)} km/j)`,
-      `Sepang (5.54 km)      : ${res.virtualLaps.sepang.formatted} (Selekoh ${res.virtualLaps.sepang.cornerSec.toFixed(1)}s, Lurus/Brek ${res.virtualLaps.sepang.straightSec.toFixed(1)}s, V_peak ${res.virtualLaps.sepang.vPeakKmh.toFixed(0)} km/j)`,
-      `Suzuka (5.81 km)      : ${res.virtualLaps.suzuka.formatted} (Selekoh ${res.virtualLaps.suzuka.cornerSec.toFixed(1)}s, Lurus/Brek ${res.virtualLaps.suzuka.straightSec.toFixed(1)}s, V_peak ${res.virtualLaps.suzuka.vPeakKmh.toFixed(0)} km/j)`
+      ...(['fuji', 'sepang', 'suzuka'].map((id) => {
+        const t = res.virtualLaps[id];
+        const pt = t.phaseTimes;
+        const sTxt = t.sectors.map((s) => `${s.id} ${s.sec.toFixed(2)}s`).join(' | ');
+        return `${t.shortName.padEnd(6)} (${(t.lengthM / 1000).toFixed(2)} km)      : ${t.formatted} [Pecut ${pt.accelPct.toFixed(0)}% / Selekoh ${pt.cornerPct.toFixed(0)}% / Brek ${pt.brakePct.toFixed(0)}% | ${sTxt} | V_peak ${t.vPeakKmh.toFixed(0)} km/j]`;
+      }))
     ] : [])
   ];
   downloadBlob(new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' }), 'GTR_R34_GT3_Parameters.txt');
@@ -118,7 +121,7 @@ function fmtDeltaPct(newVal, baseVal) {
 }
 
 /**
- * Menjana Laporan Perbandingan & Kejuruteraan 100% Luar Talian (.html) — v17
+ * Menjana Laporan Perbandingan & Kejuruteraan 100% Luar Talian (.html) — v18
  * Susunan Berorientasikan Perbandingan Pantas:
  *   ZON A (Teras Perbandingan): Hero + 8 KPI -> Bhg 1 (Semua 29 Parameter + Skematik) -> Bhg 2 (Keputusan & Diagnostik) -> Bhg 3 (4 Graf) -> Bhg 4 (Verifikasi Berangka)
  *   ZON B (Tambahan & Rujukan): Bhg 5 (Tambahan: What-If & 16-Stesen) -> Bhg 6 (Kamus 16 Istilah) -> Bhg 7 (Pemalar, Matematik & Rujukan) -> Lampiran Do & Don't
@@ -354,6 +357,94 @@ export function exportLearningReportHTML(res) {
   </svg>`;
 
   // =========================================================================
+  // GRAF 5A / 5B / 5C: SURIHAN HALAJU 3-FASA TRIO LITAR ASIA v(s) (820 x 192 px)
+  // =========================================================================
+  const buildReportSpeedTraceSVG = (tr, tagTitle) => {
+    if (!tr || !tr.trace || tr.trace.length < 2) return '';
+    const W = 820, H = 192, padL = 52, padR = 22, padT = 30, padB = 34;
+    const plotW = W - padL - padR, plotH = H - padT - padB;
+    const L = tr.lengthM;
+    const vMin = 40, vMax = 320;
+    const xM = (s) => padL + (Math.max(0, Math.min(L, s)) / L) * plotW;
+    const yM = (v) => padT + ((vMax - Math.max(vMin, Math.min(vMax, v))) / (vMax - vMin)) * plotH;
+
+    const pCols = { accel: '#059669', brake: '#dc2626', corner: '#1d4ed8' };
+    const pts = tr.trace;
+    const paths = [];
+    let curPh = pts[1].phase;
+    let dArr = [`M${xM(pts[0].s).toFixed(1)},${yM(pts[0].vKmh).toFixed(1)}`];
+    for (let i = 1; i < pts.length; i++) {
+      const pt = pts[i];
+      if (pt.phase !== curPh) {
+        paths.push(`<path d="${dArr.join(' ')}" fill="none" stroke="${pCols[curPh] || '#1d4ed8'}" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>`);
+        curPh = pt.phase;
+        const prev = pts[i - 1];
+        dArr = [`M${xM(prev.s).toFixed(1)},${yM(prev.vKmh).toFixed(1)}`, `L${xM(pt.s).toFixed(1)},${yM(pt.vKmh).toFixed(1)}`];
+      } else {
+        dArr.push(`L${xM(pt.s).toFixed(1)},${yM(pt.vKmh).toFixed(1)}`);
+      }
+    }
+    paths.push(`<path d="${dArr.join(' ')}" fill="none" stroke="${pCols[curPh] || '#1d4ed8'}" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>`);
+
+    // Garis grid halaju
+    const yGrid = [80, 140, 200, 260, 320].map((v) => `
+      <line x1="${padL}" y1="${yM(v).toFixed(1)}" x2="${W - padR}" y2="${yM(v).toFixed(1)}" stroke="#e2e8f0" stroke-width="0.9"/>
+      <text x="${padL - 7}" y="${(yM(v) + 3.2).toFixed(1)}" text-anchor="end" font-size="9" fill="#475569">${v}</text>
+    `).join('');
+
+    // Garis sempadan 3 Sektor (1/3 & 2/3)
+    const secLines = [1 / 3, 2 / 3].map((f, idx) => `
+      <line x1="${xM(L * f).toFixed(1)}" y1="${padT}" x2="${xM(L * f).toFixed(1)}" y2="${padT + plotH}" stroke="#cbd5e1" stroke-dasharray="4,3" stroke-width="1"/>
+      <text x="${(xM(L * f) - 4).toFixed(1)}" y="${padT + 11}" text-anchor="end" font-size="8.2" font-weight="700" fill="#94a3b8">S${idx + 1} | S${idx + 2}</text>
+    `).join('');
+
+    // Mercu tanda semua selekoh litar
+    const lmSVG = (tr.landmarks || []).map((lm) => {
+      const mx = xM(lm.s);
+      return `
+        <line x1="${mx.toFixed(1)}" y1="${padT + plotH}" x2="${mx.toFixed(1)}" y2="${padT + plotH + 4}" stroke="#64748b" stroke-width="1"/>
+        <text x="${mx.toFixed(1)}" y="${padT + plotH + 14}" text-anchor="middle" font-size="8.3" font-weight="700" fill="#334155">${lm.name}</text>
+      `;
+    }).join('');
+
+    const px = xM(tr.vPeakS);
+    const py = yM(tr.vPeakKmh);
+    const pt = tr.phaseTimes;
+    const secStrip = (tr.sectors || []).map((s) => `<strong>${s.id}:</strong> ${s.sec.toFixed(2)}s`).join(' &nbsp;·&nbsp; ');
+
+    return `
+    <div class="svg-wrap">
+      <svg viewBox="0 0 ${W} ${H}" width="100%" style="background:#fff;border:1px solid #cbd5e1;border-radius:8px;">
+        <text x="${padL}" y="17" font-size="10.2" font-weight="700" fill="#0f172a">${tagTitle}: ${tr.name} (${(L / 1000).toFixed(2)} km) — Masa: ${tr.formatted}</text>
+        <text x="${W - padR}" y="17" text-anchor="end" font-size="9.1" font-weight="700">
+          <tspan fill="#059669">━ Pecut (${pt.accelPct.toFixed(0)}%)</tspan>
+          <tspan fill="#dc2626" dx="9">━ Brek (${pt.brakePct.toFixed(0)}%)</tspan>
+          <tspan fill="#1d4ed8" dx="9">━ Selekoh (${pt.cornerPct.toFixed(0)}%)</tspan>
+        </text>
+        ${yGrid}
+        ${secLines}
+        ${paths.join('')}
+        <circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="4" fill="#0f172a" stroke="#fff" stroke-width="1.4"/>
+        <text x="${Math.min(W - padR - 4, px + 7).toFixed(1)}" y="${Math.max(padT + 10, py - 5).toFixed(1)}" font-size="8.8" font-weight="700" fill="#0f172a">V_peak ${tr.vPeakKmh.toFixed(1)} km/j</text>
+        ${lmSVG}
+        <text x="${padL}" y="${H - 5}" text-anchor="start" font-size="8.3" fill="#64748b">0.00 km (Lurus Utama)</text>
+        <text x="${W - padR}" y="${H - 5}" text-anchor="end" font-size="8.3" fill="#64748b">${(L / 1000).toFixed(2)} km</text>
+        <text x="14" y="${padT + plotH / 2}" text-anchor="middle" font-size="9.4" font-weight="700" fill="#334155" transform="rotate(-90 14 ${padT + plotH / 2})">Halaju (km/j)</text>
+      </svg>
+      <div class="trace-meta">
+        <span><strong>Fasa:</strong> Pecut ${pt.accelSec.toFixed(1)}s (${pt.accelPct.toFixed(0)}%) · Selekoh ${pt.cornerSec.toFixed(1)}s (${pt.cornerPct.toFixed(0)}%) · Brek ${pt.brakeSec.toFixed(1)}s (${pt.brakePct.toFixed(0)}%)</span>
+        <span>${secStrip}</span>
+      </div>
+    </div>`;
+  };
+
+  const trioTracesHTML = res.virtualLaps ? [
+    buildReportSpeedTraceSVG(res.virtualLaps.fuji, 'Graf 5A'),
+    buildReportSpeedTraceSVG(res.virtualLaps.sepang, 'Graf 5B'),
+    buildReportSpeedTraceSVG(res.virtualLaps.suzuka, 'Graf 5C')
+  ].join('') : '';
+
+  // =========================================================================
   // JADUAL 16-STESEN REAR WING (BAHAN TAMBAHAN — BAHAGIAN 5)
   // =========================================================================
   const peakDFdy = ws.length > 0 ? Math.max(...ws.map((s) => s.dF_dy)) : 1;
@@ -495,10 +586,20 @@ export function exportLearningReportHTML(res) {
     .card-bad h4 { margin: 0 0 3px; font-size: 11.8px; color: #b91c1c; }
     .card-good { background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 8px; padding: 9px 12px; }
     .card-good h4 { margin: 0 0 3px; font-size: 11.8px; color: #047857; }
-    .do-dont-acc { margin-top: 14px; border: 1.5px solid #cbd5e1; border-radius: 10px; background: #f8fafc; padding: 9px 13px; }
-    .do-dont-acc summary { cursor: pointer; font-weight: 800; font-size: 12.2px; color: #1d4ed8; text-transform: uppercase; letter-spacing: 0.3px; list-style: none; display: flex; justify-content: space-between; align-items: center; }
+    .hero-actions { float: right; display: flex; gap: 6px; }
+    .print-btn-sec { background: rgba(255,255,255,0.16); color: #fff; border: 1px solid rgba(255,255,255,0.35); padding: 7px 11px; border-radius: 6px; font-weight: 700; cursor: pointer; font-size: 11.2px; }
+    .print-btn-sec:hover { background: rgba(255,255,255,0.28); }
+    .trace-meta { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px; background: #f8fafc; border: 1px solid #cbd5e1; border-top: none; border-radius: 0 0 8px 8px; padding: 5px 10px; margin-top: -5px; margin-bottom: 10px; font-size: 10.6px; color: #334155; font-family: Consolas, monospace; }
+    .sec-acc { margin-top: 14px; border: 1.5px solid #cbd5e1; border-radius: 10px; background: #fff; padding: 10px 14px; }
+    .sec-acc > summary { cursor: pointer; font-weight: 800; font-size: 12.6px; color: #1d4ed8; text-transform: uppercase; letter-spacing: 0.35px; list-style: none; display: flex; justify-content: space-between; align-items: center; }
+    .sec-acc > summary::-webkit-details-marker { display: none; }
+    .sec-acc > summary::after { content: "▸ Klik untuk Buka"; font-size: 10.6px; font-weight: 700; color: #64748b; text-transform: none; background: #f1f5f9; padding: 2px 8px; border-radius: 99px; border: 1px solid #cbd5e1; }
+    .sec-acc[open] > summary { padding-bottom: 7px; margin-bottom: 8px; border-bottom: 2px solid #2563eb; }
+    .sec-acc[open] > summary::after { content: "▾ Tutup"; }
+    .do-dont-acc { margin-top: 12px; border: 1.5px solid #cbd5e1; border-radius: 10px; background: #f8fafc; padding: 9px 13px; }
+    .do-dont-acc summary { cursor: pointer; font-weight: 800; font-size: 12px; color: #1d4ed8; text-transform: uppercase; letter-spacing: 0.3px; list-style: none; display: flex; justify-content: space-between; align-items: center; }
     .do-dont-acc summary::-webkit-details-marker { display: none; }
-    .do-dont-acc summary::after { content: "▸ Klik untuk Buka / Tutup"; font-size: 10.8px; font-weight: 700; color: #64748b; text-transform: none; }
+    .do-dont-acc summary::after { content: "▸ Klik untuk Buka / Tutup"; font-size: 10.6px; font-weight: 700; color: #64748b; text-transform: none; }
     .do-dont-acc[open] summary::after { content: "▾ Tutup"; }
     .calc-box { background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; padding: 10px 14px; margin-top: 7px; font-size: 11.8px; }
     .study-box { background: #f0f9ff; border: 1px solid #bae6fd; border-radius: 8px; padding: 10px 14px; margin-top: 8px; font-size: 11.8px; }
@@ -513,7 +614,7 @@ export function exportLearningReportHTML(res) {
     .svg-wrap { margin: 8px 0; break-inside: avoid; }
     .page-break { page-break-before: always; }
     @media print {
-      .print-btn { display: none; }
+      .print-btn, .print-btn-sec, .hero-actions { display: none; }
       body { margin: 0; padding: 0; font-size: 10pt; }
       .hero { background: #0f172a !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
       .gauge-bar, .micro-bar, .row-peak td, .row-stall td, .read-box, .intent-box, .card-bad, .card-good, .param-box, .kpi-card { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -524,7 +625,10 @@ export function exportLearningReportHTML(res) {
 <body>
   <!-- PENGEPALA EKSEKUTIF -->
   <div class="hero">
-    <button class="print-btn" onclick="window.print()">Cetak / Simpan PDF</button>
+    <div class="hero-actions">
+      <button class="print-btn-sec" id="toggle-all-acc" onclick="(function(b){const ds=document.querySelectorAll('details.sec-acc, details.do-dont-acc');const anyClosed=Array.from(ds).some(d=>!d.open);ds.forEach(d=>d.open=anyClosed);b.textContent=anyClosed?'Tutup Rujukan (Bhg 5–7)':'Buka Semua Rujukan (Bhg 5–7)';})(this)">Buka Semua Rujukan (Bhg 5–7)</button>
+      <button class="print-btn" onclick="window.print()">Cetak / Simpan PDF</button>
+    </div>
     <h1>Laporan Perbandingan &amp; Kejuruteraan Simulasi — BNR34 GT3</h1>
     <p class="meta">
       Kod: <strong>${cfgCode}</strong> &nbsp;|&nbsp; Dijana: ${new Date().toLocaleString('ms-MY')} &nbsp;|&nbsp;
@@ -751,6 +855,10 @@ export function exportLearningReportHTML(res) {
   <div class="svg-wrap">${graf4SVG}</div>
   <div class="read-box"><strong>Graf 4 — K<sub>us</sub>(V) pada ${(res.kusAyRef ?? 1.0).toFixed(2)}G:</strong> Garisan di atas 0.0 ialah <em>understeer</em> stabil (+K<sub>us</sub>); lintasan ke zon merah pada <em>V<sub>cross</sub></em> menandakan <em>oversteer</em> aerodinamik.</div>
 
+  <h3 class="page-break">3.2 Surihan Halaju 3-Fasa Trio Litar Asia v(s) — Fuji, Sepang &amp; Suzuka</h3>
+  <p class="bridge">Ketiga-tiga surihan halaju di bawah memulakan plot pada <strong>s = 0 km (keluar selekoh terakhir ke Lurus Utama)</strong> dengan kod warna 3 fasa: <strong>Hijau (Pecut)</strong>, <strong>Merah (Zon Brek Automatik)</strong>, dan <strong>Biru (Selekoh)</strong> bagi memudahkan perbandingan titik brek dan kelajuan puncak antara simulasi.</p>
+  ${trioTracesHTML}
+
   <!-- =========================================================================
        BAHAGIAN 4: PETIKAN VERIFIKASI BERANGKA & PENGIRAAN PERANTARAAN
        ========================================================================= -->
@@ -777,9 +885,14 @@ export function exportLearningReportHTML(res) {
   </table>
 
   <!-- =========================================================================
-       BAHAGIAN 5 (TAMBAHAN): ANALISIS KEPEKAAN WHAT-IF & JADUAL 16-STESEN SAYAP
+       ZON B (BOLEH LIPAT): BAHAGIAN 5, 6, 7 & LAMPIRAN
        ========================================================================= -->
-  <h2 class="page-break"><span>5. Analisis Tambahan: Kepekaan "What-If" &amp; Jadual 16-Stesen Sayap</span><span class="sec-badge sec-badge-opt">TAMBAHAN</span></h2>
+  <div style="margin-top:18px;padding:7px 12px;background:#f8fafc;border:1px dashed #94a3b8;border-radius:8px;font-size:11.2px;color:#475569;">
+    <strong>Zon Tambahan &amp; Rujukan (Bahagian 5–7 &amp; Lampiran):</strong> Dilipat secara lalai supaya perbandingan teras (Bahagian 1–4) kekal padat dan cepat diimbas. Klik mana-mana bahagian di bawah atau tekan <em>"Buka Semua Rujukan"</em> di bahagian atas sebelum mencetak PDF penuh.
+  </div>
+
+  <details class="sec-acc">
+    <summary><span>5. Analisis Tambahan: Kepekaan "What-If" &amp; Jadual 16-Stesen Sayap</span></summary>
   <p class="bridge">Bahagian ini menyediakan eksperimen kepekaan automatik ("Apa Akan Jadi Jika...?") serta jadual integrasi terperinci 16 stesen sayap belakang sebagai data tambahan di luar perbandingan teras.</p>
 
   <h3>5.1 Analisis Kepekaan "What-If Trade-Off" (Mod Semasa: ${res.isWindTunnel ? 'Terowong Angin' : 'Dinamik Penuh'})</h3>
@@ -807,11 +920,14 @@ export function exportLearningReportHTML(res) {
     </table>` : '<p class="warn-box">Rear Wing tidak aktif dalam konfigurasi ini.</p>'}
   </details>
 
+  </details>
+
   <!-- =========================================================================
-       BAHAGIAN 6: KAMUS ISTILAH KEJURUTERAAN LENGKAP (16 DEFINISI TERKINI)
+       BAHAGIAN 6: KAMUS ISTILAH KEJURUTERAAN LENGKAP (17 DEFINISI TERKINI)
        ========================================================================= -->
-  <h2 class="page-break"><span>6. Kamus Istilah Kejuruteraan Aero &amp; Dinamik 5 Bidang (Dikemas Kini)</span><span class="sec-badge sec-badge-opt">RUJUKAN</span></h2>
-  <p class="bridge">Rujukan pantas kesemua 17 istilah teknikal yang digunakan dalam enjin fizik kuasi-3D v17 dan paparan telemetri aplikasi.</p>
+  <details class="sec-acc">
+    <summary><span>6. Kamus Istilah Kejuruteraan Aero &amp; Dinamik 5 Bidang (17 Definisi)</span></summary>
+  <p class="bridge">Rujukan pantas kesemua 17 istilah teknikal yang digunakan dalam enjin fizik kuasi-3D v18 dan paparan telemetri aplikasi.</p>
   <table>
     <tr><th style="width:27%">Istilah / Simbol</th><th style="width:73%">Definisi Kejuruteraan &amp; Peranan dalam Dinamik Kereta Lumba</th></tr>
     <tr><td><strong>1. Downforce (F<sub>DF</sub>) &amp; C<sub>DF</sub></strong></td><td>Daya aerodinamik ke bawah yang menambah beban menegak tayar (<em>F<sub>z</sub></em>) di selekoh tanpa menambah jisim inersia kenderaan (<em>F<sub>DF</sub> = ½ ρ V² A C<sub>DF</sub></em>).</td></tr>
@@ -833,10 +949,13 @@ export function exportLearningReportHTML(res) {
     <tr><td><strong>17. Peta Trade-Off (Pareto Frontier) &amp; Masa Pusingan Maya</strong></td><td>Plot <em>V<sub>max</sub></em> melawan Daya-G selekoh laju (<em>200 km/j</em>) merentasi sapuan sudut sayap (0°–18°). Bergerak ke <strong>atas-kanan</strong> bermakna kecekapan reka bentuk meningkat, manakala cabang merah membengkok ke bawah membuktikan <em>diminishing returns / stall</em>. <strong>Masa Pusingan Maya</strong> menterjemahkan kompromi lurus-vs-selekoh ini kepada saat sebenar di Trio Litar Asia (Fuji Speedway, Sepang, Suzuka).</td></tr>
   </table>
 
+  </details>
+
   <!-- =========================================================================
        BAHAGIAN 7: ANDAIAN PEMALAR, SPESIFIKASI MATEMATIK & RUJUKAN PIAWAI
        ========================================================================= -->
-  <h2 class="page-break"><span>7. Andaian Pemalar Fizikal, Spesifikasi Matematik &amp; Rujukan Piawai</span><span class="sec-badge sec-badge-opt">DOKUMENTASI ENJIN</span></h2>
+  <details class="sec-acc">
+    <summary><span>7. Andaian Pemalar Fizikal, Spesifikasi Matematik v18 &amp; Rujukan Piawai</span></summary>
 
   <h3>7.1 Pemalar Tetap Platform BNR34 GT3 &amp; Sempadan Fizikal</h3>
   <table>
@@ -848,13 +967,13 @@ export function exportLearningReportHTML(res) {
   </table>
 
   <div class="calc-box">
-    <h3>7.2 Spesifikasi Persamaan Teras Enjin Kuasi-3D Berganding v17</h3>
+    <h3>7.2 Spesifikasi Persamaan Teras Enjin Kuasi-3D Berganding v18</h3>
     <ul>
       <li><strong>Aerodinamik Berganding:</strong> <span class="mono">q = ½ρV²</span>; Splitter choking licin <span class="mono">η<sub>choke</sub>(h<sub>f</sub>) = 0.35 + 0.65·σ((h<sub>f</sub>−34)/3.8)</span>; Diffuser 1D Venturi <span class="mono">C<sub>p,ideal</sub> = 1 − (h<sub>in</sub>/h<sub>out</sub>)²</span> dengan sigmoid stall, ground seal &amp; roll seal <span class="mono">η<sub>roll</sub> = 1 − 0.042|φ|<sup>1.25</sup></span>; Rear Wing 16-stesen Hoerner + Gaussian <em>Cabin Wake</em>; Tork seretan <span class="mono">ΔF<sub>drag</sub> = Σ(F<sub>D,i</sub>·z<sub>i</sub>)/L</span>.</li>
       <li><strong>Gelung Aero–Suspensi (7-Iterasi) &amp; LLTD:</strong> <span class="mono">k<sub>ride,gandar</sub> = 2(k<sub>w</sub>k<sub>t</sub>)/(k<sub>w</sub>+k<sub>t</sub>)</span>, <span class="mono">f<sub>n</sub> = (1/2π)√(k<sub>ride</sub>/m<sub>s</sub>)</span>; lelaran ketinggian merangkumi brek &amp; <em>throttle squat</em> (<span class="mono">ΔF<sub>z,long</sub> = −m·a<sub>x</sub>·h<sub>CoG</sub>/L</span>); kekakuan olengan bersiri <span class="mono">K<sub>φ,eff</sub></span> menentukan pemindahan beban sisi dan LLTD.</li>
       <li><strong>Pacejka MF 5.2, K<sub>us</sub>(V), Litar Basah &amp; Motorsport ABS:</strong> <span class="mono">μ<sub>y</sub> = (1.56−0.15·df<sub>z</sub>)·s<sub>μ</sub></span> (<span class="mono">s<sub>μ</sub>=0.65</span> basah), <span class="mono">K<sub>us</sub>(V) = (W<sub>f</sub>/C<sub>α,f</sub> − W<sub>r</sub>/C<sub>α,r</sub>)·180/π</span>; elips geseran <span class="mono">η = √(u<sub>x</sub>² + u<sub>y</sub>²)</span>; Motorsport ABS menghadkan daya brek roda ringan ke 94% baki elips.</li>
       <li><strong>Kinematik Berterusan &amp; Segi Tiga Halaju (2-Lelaran):</strong> <span class="mono">ρ<sub>f,r</sub> = F<sub>y,req</sub> / ΣF<sub>y,avail</sub></span>, <span class="mono">β = |α<sub>r</sub>| − b/R<sub>act</sub></span>, <span class="mono">δ = L/R<sub>act</sub> + max(0, α<sub>f</sub>−α<sub>r</sub>)</span>; Lelaran 2 menyuap <span class="mono">ψ<sub>f</sub> = ψ<sub>0</sub> + β − arctan(ωa/V)</span> dan <span class="mono">ψ<sub>r</sub> = ψ<sub>0</sub> + β + arctan(ωb/V)</span> dengan <em>asymmetric rear yaw unsealing</em>.</li>
-      <li><strong>Simulasi Masa Pusingan Trio Litar Asia (Fuji 4.56 km, Sepang 5.54 km, Suzuka 5.81 km · m = 1,285 kg):</strong> Halaju setiap selekoh diselesaikan melalui 5 lelaran dengan <strong>keupayaan sisi 4-roda Pacejka MF 5.2 (LLTD ARB &amp; agihan aero depan:belakang)</strong>: <span class="mono">a<sub>y,4W</sub> = (0.40·min(F<sub>y,f</sub>/W<sub>f</sub>, F<sub>y,r</sub>/W<sub>r</sub>) + 0.60·ΣF<sub>y</sub>/W)·η<sub>casis</sub>(v)·g</span>. Setiap laluan lurus dibahagi kepada langkah ruang halus <span class="mono">Δs = 5 m</span> bagi integrasi hadapan (<span class="mono">v<sub>fwd</sub></span>, kuasa <span class="mono">P/v</span>, traksi ATTESA &amp; seretan <span class="mono">C<sub>D</sub></span>) dan integrasi undur (<span class="mono">v<sub>bwd</sub></span>, nyahpecutan brek/ABS + seretan), menghasilkan <span class="mono">v<sub>k</sub> = min(v<sub>fwd,k</sub>, v<sub>bwd,k</sub>)</span> dan jumlah masa <span class="mono">T = Σ(s<sub>c,i</sub>/v<sub>c,i</sub>) + Σ(Δs / v̄<sub>k</sub>)</span>.</li>
+      <li><strong>Simulasi Masa Pusingan Trio Litar Asia (Fuji 4.56 km, Sepang 5.54 km, Suzuka 5.81 km · m = 1,285 kg):</strong> Halaju setiap selekoh diselesaikan melalui 5 lelaran dengan <strong>keupayaan sisi 4-roda Pacejka MF 5.2 (LLTD ARB &amp; agihan aero depan:belakang)</strong>: <span class="mono">a<sub>y,4W</sub> = (0.40·min(F<sub>y,f</sub>/W<sub>f</sub>, F<sub>y,r</sub>/W<sub>r</sub>) + 0.60·ΣF<sub>y</sub>/W)·η<sub>casis</sub>(v)·g</span>. Setiap laluan lurus dibahagi kepada langkah ruang halus <span class="mono">Δs = 5 m</span> bagi integrasi hadapan (<span class="mono">v<sub>fwd</sub></span>, kuasa <span class="mono">P/v</span>, traksi ATTESA &amp; seretan <span class="mono">C<sub>D</sub></span>) dan integrasi undur (<span class="mono">v<sub>bwd</sub></span>, nyahpecutan brek/ABS + seretan), menghasilkan surihan halaju 3-fasa <span class="mono">v<sub>k</sub> = min(v<sub>fwd,k</sub>, v<sub>bwd,k</sub>)</span> (<em>Pecut</em>, <em>Brek</em>, <em>Selekoh</em>), masa sektor <span class="mono">S1/S2/S3</span>, lengkung delta masa <span class="mono">Δt(s) = t(s) − t<sub>A</sub>(s)</span>, dan jumlah masa <span class="mono">T = Σ(s<sub>c,i</sub>/v<sub>c,i</sub>) + Σ(Δs / v̄<sub>k</sub>)</span>.</li>
     </ul>
   </div>
 
@@ -870,6 +989,8 @@ export function exportLearningReportHTML(res) {
     <li><strong>Zerihan &amp; Zhang</strong> / <strong>Senior &amp; Zhang:</strong> kajian <em>ground effect</em> sayap hadapan &amp; saluran diffuser berhampiran permukaan jalan.</li>
     <li><strong>McBeath, S.</strong> (<em>Competition Car Aerodynamics</em>) &amp; <strong>Katz, J.</strong> (<em>Race Car Aerodynamics</em>) — interaksi kit aero &amp; penanda aras GT3.</li>
   </ol>
+
+  </details>
 
   <!-- LAMPIRAN AKHIR (ACCORDION): DO & DON'T (6 PASANG — AERO + DINAMIK) -->
   <details class="do-dont-acc">

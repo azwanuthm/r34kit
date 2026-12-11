@@ -1,4 +1,5 @@
-// Penjana Graf SVG Vektor 2D v17 (Profil Cp, Trade-Off, Kus(V) & Bulatan Geseran 4 Tayar Bersih Tanpa Pertindihan)
+// Penjana Graf SVG Vektor 2D v18 (Profil Cp, Trade-Off, Kus(V), Bulatan 4 Tayar & Surihan Halaju 3-Fasa v(s) + Delta F1)
+import { interpTraceAtS } from './aeroPhysics.js';
 
 export function renderCpProfileSVG(cpProfile, refCpProfile, isDiffuserStalled) {
   const W = 280, H = 122;
@@ -173,17 +174,17 @@ export function renderVirtualLapsHTML(currentLaps, refLaps) {
       }
     }
     const cardCls = isBest
-      ? 'bg-blue-50/90 border-blue-300'
-      : 'bg-slate-50/90 border-slate-200/80';
+      ? 'bg-blue-50/90 border-blue-300 hover:bg-blue-100/80'
+      : 'bg-slate-50/90 border-slate-200/80 hover:bg-slate-100';
     return `
-      <div class="rounded-lg border px-1.5 py-1 text-center ${cardCls}" title="${tr.name} (${(tr.lengthM / 1000).toFixed(2)} km · ${tr.cornerSharePct}% selekoh)">
+      <button type="button" data-track-jump="${tr.id}" class="lap-jump-btn w-full rounded-lg border px-1.5 py-1 text-center cursor-pointer transition ${cardCls}" title="${tr.name} (${(tr.lengthM / 1000).toFixed(2)} km) — Klik untuk lihat surihan halaju v(s)">
         <div class="flex items-center justify-center gap-1 text-[9px] font-bold ${isBest ? 'text-blue-700' : 'text-slate-600'}">
           <span>${tr.shortName}</span>
           ${isBest ? '<span class="w-1.5 h-1.5 rounded-full bg-blue-600"></span>' : ''}
         </div>
         <div class="font-mono text-[10.8px] font-bold text-slate-900 leading-tight mt-0.5">${tr.formatted}</div>
         <div class="font-mono text-[8.8px] leading-tight mt-0.5">${subHtml}</div>
-      </div>`;
+      </button>`;
   }).join('');
 }
 
@@ -291,5 +292,213 @@ export function renderFrictionCirclesSVG(dynamics4W) {
     <!-- Kapsyen Mikro Pedagogi (Menerangkan Fz & Lebihan Potensi) -->
     <rect x="4" y="155" width="${W - 8}" height="14" rx="4" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="0.6"/>
     <text x="${W / 2}" y="164.5" text-anchor="middle" font-size="6.8" font-weight="600" fill="#64748B">Saiz = Beban Fz · Hijau = Baki potensi · Merah = Had dilepasi</text>
+  </svg>`;
+}
+
+
+/**
+ * Graf Surihan Halaju 3-Fasa Litar v(s) untuk Panel Kanan (280 x 134 px)
+ * Kod warna: Hijau (#10B981) = Pecut, Merah (#EF4444) = Zon Brek, Biru (#2563EB) = Selekoh
+ */
+export function renderCircuitSpeedTraceSVG(curTrack, refTrack) {
+  if (!curTrack || !curTrack.trace || curTrack.trace.length < 2) return '';
+  const W = 280, H = 136;
+  const padL = 32, padR = 10, padT = 17, padB = 25;
+  const plotW = W - padL - padR, plotH = H - padT - padB;
+
+  const L = curTrack.lengthM;
+  const vMaxAxis = 320;
+  const vMinAxis = 40;
+  const xMap = (s) => padL + (Math.max(0, Math.min(L, s)) / L) * plotW;
+  const yMap = (v) => padT + ((vMaxAxis - Math.max(vMinAxis, Math.min(vMaxAxis, v))) / (vMaxAxis - vMinAxis)) * plotH;
+
+  // Gabungkan segmen berturutan mengikut fasa supaya SVG ringan & kemas
+  const phaseColors = { accel: '#10B981', brake: '#EF4444', corner: '#2563EB' };
+  const phasePaths = [];
+  const tr = curTrack.trace;
+  let segPhase = tr[1].phase;
+  let segCoords = [`M${xMap(tr[0].s).toFixed(1)},${yMap(tr[0].vKmh).toFixed(1)}`];
+
+  for (let i = 1; i < tr.length; i++) {
+    const pt = tr[i];
+    if (pt.phase !== segPhase) {
+      phasePaths.push(`<path d="${segCoords.join(' ')}" fill="none" stroke="${phaseColors[segPhase] || '#2563EB'}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>`);
+      segPhase = pt.phase;
+      const prev = tr[i - 1];
+      segCoords = [
+        `M${xMap(prev.s).toFixed(1)},${yMap(prev.vKmh).toFixed(1)}`,
+        `L${xMap(pt.s).toFixed(1)},${yMap(pt.vKmh).toFixed(1)}`
+      ];
+    } else {
+      segCoords.push(`L${xMap(pt.s).toFixed(1)},${yMap(pt.vKmh).toFixed(1)}`);
+    }
+  }
+  phasePaths.push(`<path d="${segCoords.join(' ')}" fill="none" stroke="${phaseColors[segPhase] || '#2563EB'}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>`);
+
+  // Garisan Rujukan A (ungu putus-putus) jika aktif
+  let refPathSVG = '';
+  if (refTrack && refTrack.trace && refTrack.trace.length > 1) {
+    const rPath = refTrack.trace
+      .map((pt, i) => `${i === 0 ? 'M' : 'L'}${xMap(pt.s).toFixed(1)},${yMap(pt.vKmh).toFixed(1)}`)
+      .join(' ');
+    refPathSVG = `<path d="${rPath}" fill="none" stroke="#9333EA" stroke-width="1.35" stroke-dasharray="3.5,2" opacity="0.88"/>`;
+  }
+
+  // Mercu tanda selekoh terpilih (supaya kemas tanpa bertindih pada lebar 280px)
+  const marks = (curTrack.landmarks || []).filter((lm) => lm.shortMark);
+  const marksSVG = marks.map((lm) => {
+    const mx = xMap(lm.s);
+    return `
+      <line x1="${mx.toFixed(1)}" y1="${padT}" x2="${mx.toFixed(1)}" y2="${padT + plotH}" stroke="#E2E8F0" stroke-width="0.8" stroke-dasharray="2,2"/>
+      <text x="${mx.toFixed(1)}" y="${H - 12}" text-anchor="middle" font-size="6.7" font-weight="700" fill="#475569">${lm.name}</text>
+    `;
+  }).join('');
+
+  // Garis grid melintang (100, 200, 300 km/j)
+  const gridY = [100, 200, 300].map((v) => `
+    <line x1="${padL}" y1="${yMap(v).toFixed(1)}" x2="${W - padR}" y2="${yMap(v).toFixed(1)}" stroke="#E2E8F0" stroke-width="0.85"/>
+    <text x="${padL - 4}" y="${(yMap(v) + 2.8).toFixed(1)}" text-anchor="end" font-size="7.6" fill="#64748B">${v}</text>
+  `).join('');
+
+  // Penanda V_peak
+  const px = xMap(curTrack.vPeakS);
+  const py = yMap(curTrack.vPeakKmh);
+
+  return `
+  <svg viewBox="0 0 ${W} ${H}" data-padl="${padL}" data-padr="${padR}" data-padt="${padT}" data-padb="${padB}" data-len="${L}" data-vmin="${vMinAxis}" data-vmax="${vMaxAxis}" class="lap-speed-svg w-full h-auto select-none cursor-crosshair">
+    ${gridY}
+    ${marksSVG}
+    ${refPathSVG}
+    ${phasePaths.join('')}
+    <!-- Penanda Puncak V_peak -->
+    <circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="2.7" fill="#0F172A" stroke="#FFFFFF" stroke-width="1"/>
+    <text x="${Math.min(W - padR - 2, px + 4).toFixed(1)}" y="${Math.max(padT + 8, py - 3).toFixed(1)}" font-size="7" font-weight="700" fill="#0F172A">${curTrack.vPeakKmh.toFixed(0)} km/j</text>
+
+    <!-- Legenda 3-Fasa di Pengepala -->
+    <text x="${padL}" y="11" font-size="7.1" font-weight="700">
+      <tspan fill="#10B981">━ Pecut</tspan>
+      <tspan fill="#EF4444" dx="5">━ Brek</tspan>
+      <tspan fill="#2563EB" dx="5">━ Selekoh</tspan>
+      ${refTrack ? '<tspan fill="#9333EA" dx="5">┈ A</tspan>' : ''}
+    </text>
+    <text x="${W - padR}" y="11" text-anchor="end" font-size="7.6" font-weight="700" fill="#0F172A">${curTrack.formatted}</text>
+
+    <!-- Paksi Jarak Bawah -->
+    <text x="${padL}" y="${H - 2}" text-anchor="start" font-size="6.8" fill="#94A3B8">0 km (Lurus Utama)</text>
+    <text x="${W - padR}" y="${H - 2}" text-anchor="end" font-size="6.8" fill="#94A3B8">${(L / 1000).toFixed(2)} km</text>
+
+    <!-- Kursor Hover Segerak (tersembunyi sehingga hover) -->
+    <line class="lap-xhair" x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT + plotH}" stroke="#0F172A" stroke-width="1" stroke-dasharray="2,2" opacity="0"/>
+    <circle class="lap-xdot-ref" cx="${padL}" cy="${padT}" r="3" fill="#9333EA" stroke="#FFFFFF" stroke-width="1.2" opacity="0"/>
+    <circle class="lap-xdot" cx="${padL}" cy="${padT}" r="3.4" fill="#0F172A" stroke="#FFFFFF" stroke-width="1.3" opacity="0"/>
+    <rect class="lap-hover-zone" x="${padL}" y="${padT}" width="${plotW}" height="${plotH}" fill="transparent"/>
+  </svg>`;
+}
+
+/**
+ * Graf Bawah Kontekstual di Tab Litar v(s):
+ * - Tanpa Kunci (A): Bar Pecahan 3 Fasa (Pecut/Selekoh/Brek) + 3 Sektor (S1/S2/S3)
+ * - Dengan Kunci (A): Lengkung Delta Masa Terkumpul Δt(s) gaya F1 (Hijau = Lebih Pantas, Merah = Lebih Perlahan)
+ */
+export function renderCircuitDeltaOrPhaseHTML(curTrack, refTrack) {
+  if (!curTrack) return '';
+
+  // MOD A: TANPA RUJUKAN (A) -> PECAHAN FASA + 3 SEKTOR
+  if (!refTrack || !refTrack.trace) {
+    const pt = curTrack.phaseTimes;
+    const secs = curTrack.sectors || [];
+    return `
+      <div class="p-1.5 space-y-2">
+        <div>
+          <div class="flex justify-between text-[9.5px] font-semibold text-slate-600 mb-1">
+            <span>Pecahan Masa Fasa Pemanduan</span>
+            <span class="font-mono text-slate-800">${curTrack.formatted}</span>
+          </div>
+          <div class="w-full h-3 rounded-full overflow-hidden flex bg-slate-200">
+            <div style="width:${pt.accelPct.toFixed(1)}%" class="bg-emerald-500 h-full" title="Pecut: ${pt.accelSec.toFixed(2)}s"></div>
+            <div style="width:${pt.cornerPct.toFixed(1)}%" class="bg-blue-600 h-full" title="Selekoh: ${pt.cornerSec.toFixed(2)}s"></div>
+            <div style="width:${pt.brakePct.toFixed(1)}%" class="bg-rose-500 h-full" title="Brek: ${pt.brakeSec.toFixed(2)}s"></div>
+          </div>
+          <div class="flex justify-between text-[9px] font-mono font-semibold mt-1">
+            <span class="text-emerald-700">Pecut ${pt.accelPct.toFixed(0)}% (${pt.accelSec.toFixed(1)}s)</span>
+            <span class="text-blue-700">Selekoh ${pt.cornerPct.toFixed(0)}%</span>
+            <span class="text-rose-600">Brek ${pt.brakePct.toFixed(0)}%</span>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-1">
+          ${secs.map((s) => `
+            <div class="rounded-lg bg-white border border-slate-200 px-1.5 py-1 text-center">
+              <div class="text-[8.8px] font-bold text-slate-500">${s.id}</div>
+              <div class="font-mono text-[10.5px] font-bold text-slate-900">${s.sec.toFixed(2)}s</div>
+            </div>
+          `).join('')}
+        </div>
+
+        <div class="text-[9.3px] text-purple-700 bg-purple-50 border border-purple-200/80 rounded-lg px-2 py-1 leading-snug text-center">
+          Tekan <strong>Kunci (A)</strong> di atas untuk melihat lengkung <strong>Delta Masa &Delta;t(s)</strong> gaya F1!
+        </div>
+      </div>`;
+  }
+
+  // MOD B: DENGAN RUJUKAN (A) -> LENGKUNG DELTA MASA TERKUMPUL Δt(s) GAYA F1!
+  const W = 280, H = 104;
+  const padL = 32, padR = 10, padT = 16, padB = 18;
+  const plotW = W - padL - padR, plotH = H - padT - padB;
+  const L = curTrack.lengthM;
+
+  const N = 110;
+  const pts = [];
+  let maxAbsDt = 0.25;
+  for (let i = 0; i <= N; i++) {
+    const s = (i / N) * L;
+    const cPt = interpTraceAtS(curTrack.trace, s);
+    const rPt = interpTraceAtS(refTrack.trace, s);
+    const dt = cPt.t - rPt.t; // negatif = lebih pantas (hijau di bawah), positif = lebih perlahan (merah di atas)
+    if (Math.abs(dt) > maxAbsDt) maxAbsDt = Math.abs(dt);
+    pts.push({ s, dt });
+  }
+  const dtLim = Math.ceil(maxAbsDt * 4) / 4; // bundar kemas ke 0.25s
+
+  const xMap = (s) => padL + (s / L) * plotW;
+  // Di sini: negatif (pantas / mendahului A) diletak di BAWAH 0.00s (hijau) atau ATAS?
+  // Konvensyen F1 / MoTeC: +Δt (perlahan / hilang masa) di ATAS garis sifar (merah), -Δt (pantas / jimat masa) di BAWAH garis sifar (hijau)!
+  const yMap = (dt) => padT + ((dtLim - Math.max(-dtLim, Math.min(dtLim, dt))) / (2 * dtLim)) * plotH;
+  const y0 = yMap(0);
+
+  const linePath = pts.map((pt, i) => `${i === 0 ? 'M' : 'L'}${xMap(pt.s).toFixed(1)},${yMap(pt.dt).toFixed(1)}`).join(' ');
+  const greenArea = pts.map((pt, i) => `${i === 0 ? 'M' : 'L'}${xMap(pt.s).toFixed(1)},${yMap(Math.min(0, pt.dt)).toFixed(1)}`).join(' ')
+    + ` L${xMap(L).toFixed(1)},${y0.toFixed(1)} L${xMap(0).toFixed(1)},${y0.toFixed(1)} Z`;
+  const redArea = pts.map((pt, i) => `${i === 0 ? 'M' : 'L'}${xMap(pt.s).toFixed(1)},${yMap(Math.max(0, pt.dt)).toFixed(1)}`).join(' ')
+    + ` L${xMap(L).toFixed(1)},${y0.toFixed(1)} L${xMap(0).toFixed(1)},${y0.toFixed(1)} Z`;
+
+  const finalDt = curTrack.totalSec - refTrack.totalSec;
+  const finalCol = finalDt <= -0.015 ? '#059669' : finalDt >= 0.015 ? '#DC2626' : '#475569';
+  const finalTxt = `${finalDt >= 0 ? '+' : ''}${finalDt.toFixed(2)}s vs A`;
+
+  return `
+  <svg viewBox="0 0 ${W} ${H}" data-padl="${padL}" data-padr="${padR}" data-padt="${padT}" data-padb="${padB}" data-len="${L}" data-dtlim="${dtLim}" class="lap-delta-svg w-full h-auto select-none cursor-crosshair">
+    <line x1="${padL}" y1="${yMap(dtLim).toFixed(1)}" x2="${W - padR}" y2="${yMap(dtLim).toFixed(1)}" stroke="#F1F5F9" stroke-width="0.8"/>
+    <line x1="${padL}" y1="${yMap(-dtLim).toFixed(1)}" x2="${W - padR}" y2="${yMap(-dtLim).toFixed(1)}" stroke="#F1F5F9" stroke-width="0.8"/>
+    <path d="${redArea}" fill="rgba(239,68,68,0.22)"/>
+    <path d="${greenArea}" fill="rgba(16,185,129,0.22)"/>
+    <line x1="${padL}" y1="${y0.toFixed(1)}" x2="${W - padR}" y2="${y0.toFixed(1)}" stroke="#475569" stroke-dasharray="3,2" stroke-width="1.1"/>
+    <path d="${linePath}" fill="none" stroke="${finalCol}" stroke-width="1.9" stroke-linecap="round"/>
+
+    <text x="${padL - 4}" y="${(yMap(dtLim) + 3).toFixed(1)}" text-anchor="end" font-size="7.2" fill="#DC2626">+${dtLim.toFixed(2)}s</text>
+    <text x="${padL - 4}" y="${(y0 + 2.8).toFixed(1)}" text-anchor="end" font-size="7.2" font-weight="700" fill="#334155">0.00</text>
+    <text x="${padL - 4}" y="${(yMap(-dtLim) + 3).toFixed(1)}" text-anchor="end" font-size="7.2" fill="#059669">-${dtLim.toFixed(2)}s</text>
+
+    <text x="${padL + 3}" y="${padT + 8}" font-size="6.6" font-weight="700" fill="#DC2626">▲ Ketinggalan (+s)</text>
+    <text x="${padL + 3}" y="${padT + plotH - 3}" font-size="6.6" font-weight="700" fill="#059669">▼ Mendahului (−s)</text>
+
+    <text x="${padL}" y="11" font-size="7.3" font-weight="700" fill="#475569">Delta Masa Terkumpul &Delta;t(s)</text>
+    <text x="${W - padR}" y="11" text-anchor="end" font-size="7.6" font-weight="700" fill="${finalCol}">${finalTxt}</text>
+    <text x="${W / 2}" y="${H - 4}" text-anchor="middle" font-size="6.8" fill="#64748B">Gerakkan tetikus pada graf untuk telemetri titik demi titik</text>
+
+    <!-- Kursor Hover Segerak -->
+    <line class="lap-xhair" x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT + plotH}" stroke="#0F172A" stroke-width="1" stroke-dasharray="2,2" opacity="0"/>
+    <circle class="lap-xdot-dt" cx="${padL}" cy="${y0.toFixed(1)}" r="3.2" fill="${finalCol}" stroke="#FFFFFF" stroke-width="1.2" opacity="0"/>
+    <rect class="lap-hover-zone" x="${padL}" y="${padT}" width="${plotW}" height="${plotH}" fill="transparent"/>
   </svg>`;
 }

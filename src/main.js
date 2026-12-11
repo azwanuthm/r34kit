@@ -1,11 +1,13 @@
 import './style.css';
 import { PRESETS, TRACK_SCENARIOS } from './presets.js';
-import { solveCarAero, computeTradeoffCurve, getTradeoffBenchmarks, enforceConstraints } from './aeroPhysics.js';
+import { solveCarAero, computeTradeoffCurve, getTradeoffBenchmarks, enforceConstraints, interpTraceAtS } from './aeroPhysics.js';
 import { StudioViewer3D } from './viewer3D.js';
 import {
   renderCpProfileSVG,
   renderTradeoffSVG,
   renderVirtualLapsHTML,
+  renderCircuitSpeedTraceSVG,
+  renderCircuitDeltaOrPhaseHTML,
   renderKusCurveSVG,
   renderFrictionCirclesSVG
 } from './charts2D.js';
@@ -20,6 +22,8 @@ import {
 let state = { ...PRESETS.gt3_sepang.params };
 let activePresetId = 'gt3_sepang';
 let activeTab = 'kit'; // 'kit' | 'cfd' | 'chassis' | 'dynamic'
+let activeChartTab = 'aero'; // 'aero' | 'dyn' | 'lap'
+let activeTrackId = 'fuji'; // 'fuji' | 'sepang' | 'suzuka'
 let refResult = null;
 
 let vizOptions = {
@@ -42,12 +46,114 @@ const scenarioDesc = document.getElementById('scenario-desc');
 const scenarioChallenge = document.getElementById('scenario-challenge');
 
 function switchChartTab(tabName) {
+  activeChartTab = tabName;
   document.querySelectorAll('.chart-tab-btn').forEach((b) => {
     const on = b.dataset.charttab === tabName;
     b.className = `chart-tab-btn py-1 rounded-md transition ${on ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`;
   });
   document.getElementById('chart-pane-aero').classList.toggle('hidden', tabName !== 'aero');
   document.getElementById('chart-pane-dyn').classList.toggle('hidden', tabName !== 'dyn');
+  document.getElementById('chart-pane-lap').classList.toggle('hidden', tabName !== 'lap');
+}
+
+function updateTrackPills() {
+  document.querySelectorAll('.track-pill-btn').forEach((b) => {
+    const on = b.dataset.track === activeTrackId;
+    b.className = `track-pill-btn py-1 rounded-lg border transition ${
+      on ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+    }`;
+  });
+}
+
+function attachLapTraceHover(curTrack, refTrack) {
+  const speedWrap = document.getElementById('chart-lap-speed');
+  const deltaWrap = document.getElementById('chart-lap-delta');
+  const readoutEl = document.getElementById('lap-trace-readout');
+  if (!speedWrap || !readoutEl || !curTrack) return;
+
+  const speedSvg = speedWrap.querySelector('.lap-speed-svg');
+  const deltaSvg = deltaWrap ? deltaWrap.querySelector('.lap-delta-svg') : null;
+  if (!speedSvg) return;
+
+  const defaultReadoutHTML = () => {
+    if (refTrack) {
+      const dtTot = curTrack.totalSec - refTrack.totalSec;
+      const dtCls = dtTot <= -0.015 ? 'text-emerald-300' : dtTot >= 0.015 ? 'text-rose-300' : 'text-slate-300';
+      return `<span>${curTrack.shortName} · ${curTrack.formatted} (V<sub>pk</sub> ${curTrack.vPeakKmh.toFixed(0)})</span><span class="${dtCls} font-bold">${dtTot >= 0 ? '+' : ''}${dtTot.toFixed(2)}s vs A</span>`;
+    }
+    return `<span>${curTrack.shortName} · Hover graf untuk telemetri</span><span class="text-sky-300 font-bold">${curTrack.formatted}</span>`;
+  };
+  readoutEl.innerHTML = defaultReadoutHTML();
+
+  const padL = parseFloat(speedSvg.dataset.padl);
+  const padR = parseFloat(speedSvg.dataset.padr);
+  const padT = parseFloat(speedSvg.dataset.padt);
+  const padB = parseFloat(speedSvg.dataset.padb);
+  const L = parseFloat(speedSvg.dataset.len);
+  const vMin = parseFloat(speedSvg.dataset.vmin);
+  const vMax = parseFloat(speedSvg.dataset.vmax);
+  const plotW = 280 - padL - padR;
+  const plotH = 136 - padT - padB;
+
+  const xhairS = speedSvg.querySelector('.lap-xhair');
+  const xdotS = speedSvg.querySelector('.lap-xdot');
+  const xdotRef = speedSvg.querySelector('.lap-xdot-ref');
+
+  const xhairD = deltaSvg ? deltaSvg.querySelector('.lap-xhair') : null;
+  const xdotD = deltaSvg ? deltaSvg.querySelector('.lap-xdot-dt') : null;
+  const dtLim = deltaSvg ? parseFloat(deltaSvg.dataset.dtlim) : 1;
+  const padTD = deltaSvg ? parseFloat(deltaSvg.dataset.padt) : 16;
+  const padBD = deltaSvg ? parseFloat(deltaSvg.dataset.padb) : 18;
+  const plotHD = 104 - padTD - padBD;
+
+  const handleMove = (svgEl, evt) => {
+    const rect = svgEl.getBoundingClientRect();
+    if (rect.width <= 0) return;
+    const svgX = ((evt.clientX - rect.left) / rect.width) * 280;
+    const frac = Math.max(0, Math.min(1, (svgX - padL) / plotW));
+    const s = frac * L;
+    const xPos = padL + frac * plotW;
+
+    const cPt = interpTraceAtS(curTrack.trace, s);
+    const yS = padT + ((vMax - Math.max(vMin, Math.min(vMax, cPt.vKmh))) / (vMax - vMin)) * plotH;
+
+    if (xhairS) { xhairS.setAttribute('x1', xPos.toFixed(1)); xhairS.setAttribute('x2', xPos.toFixed(1)); xhairS.setAttribute('opacity', '0.85'); }
+    if (xdotS) { xdotS.setAttribute('cx', xPos.toFixed(1)); xdotS.setAttribute('cy', yS.toFixed(1)); xdotS.setAttribute('opacity', '1'); }
+
+    let rightTxt = `${cPt.vKmh.toFixed(0)} km/j`;
+    let rightCls = cPt.phase === 'brake' ? 'text-rose-300' : cPt.phase === 'corner' ? 'text-sky-300' : 'text-emerald-300';
+
+    if (refTrack && refTrack.trace) {
+      const rPt = interpTraceAtS(refTrack.trace, s);
+      const yRef = padT + ((vMax - Math.max(vMin, Math.min(vMax, rPt.vKmh))) / (vMax - vMin)) * plotH;
+      if (xdotRef) { xdotRef.setAttribute('cx', xPos.toFixed(1)); xdotRef.setAttribute('cy', yRef.toFixed(1)); xdotRef.setAttribute('opacity', '1'); }
+
+      const dt = cPt.t - rPt.t;
+      if (xhairD && xdotD) {
+        const yD = padTD + ((dtLim - Math.max(-dtLim, Math.min(dtLim, dt))) / (2 * dtLim)) * plotHD;
+        xhairD.setAttribute('x1', xPos.toFixed(1)); xhairD.setAttribute('x2', xPos.toFixed(1)); xhairD.setAttribute('opacity', '0.85');
+        xdotD.setAttribute('cx', xPos.toFixed(1)); xdotD.setAttribute('cy', yD.toFixed(1)); xdotD.setAttribute('opacity', '1');
+      }
+      rightTxt = `${cPt.vKmh.toFixed(0)} vs ${rPt.vKmh.toFixed(0)} · Δt ${dt >= 0 ? '+' : ''}${dt.toFixed(2)}s`;
+      rightCls = dt <= -0.01 ? 'text-emerald-300' : dt >= 0.01 ? 'text-rose-300' : 'text-slate-200';
+    }
+
+    readoutEl.innerHTML = `<span class="truncate">${(s / 1000).toFixed(2)} km · ${cPt.label}</span><span class="${rightCls} font-bold shrink-0">${rightTxt}</span>`;
+  };
+
+  const handleLeave = () => {
+    if (xhairS) xhairS.setAttribute('opacity', '0');
+    if (xdotS) xdotS.setAttribute('opacity', '0');
+    if (xdotRef) xdotRef.setAttribute('opacity', '0');
+    if (xhairD) xhairD.setAttribute('opacity', '0');
+    if (xdotD) xdotD.setAttribute('opacity', '0');
+    readoutEl.innerHTML = defaultReadoutHTML();
+  };
+
+  [speedSvg, deltaSvg].filter(Boolean).forEach((svgEl) => {
+    svgEl.onpointermove = (e) => handleMove(svgEl, e);
+    svgEl.onpointerleave = handleLeave;
+  });
 }
 
 function renderPresetButtons() {
@@ -402,6 +508,29 @@ function updateAll() {
   const lapBar = document.getElementById('lap-times-bar');
   if (lapBar) {
     lapBar.innerHTML = renderVirtualLapsHTML(res.virtualLaps, refResult ? refResult.virtualLaps : null);
+    lapBar.querySelectorAll('.lap-jump-btn').forEach((btn) => {
+      btn.onclick = () => {
+        activeTrackId = btn.dataset.trackJump;
+        updateTrackPills();
+        switchChartTab('lap');
+        updateAll();
+      };
+    });
+  }
+  if (res.virtualLaps) {
+    const curTr = res.virtualLaps[activeTrackId] || res.virtualLaps.fuji;
+    const refTr = (refResult && refResult.virtualLaps) ? refResult.virtualLaps[activeTrackId] : null;
+    const lapSpdEl = document.getElementById('chart-lap-speed');
+    const lapDelEl = document.getElementById('chart-lap-delta');
+    const lblBot = document.getElementById('lbl-lap-bottom');
+    if (lapSpdEl) lapSpdEl.innerHTML = renderCircuitSpeedTraceSVG(curTr, refTr);
+    if (lapDelEl) lapDelEl.innerHTML = renderCircuitDeltaOrPhaseHTML(curTr, refTr);
+    if (lblBot) {
+      lblBot.innerHTML = refTr
+        ? '2. Lengkung Delta Masa &Delta;t(s) Gaya F1 (vs Rujukan A)'
+        : '2. Pecahan Fasa &amp; Masa Sektor (S1–S3)';
+    }
+    attachLapTraceHover(curTr, refTr);
   }
   document.getElementById('chart-kus').innerHTML = renderKusCurveSVG(
     res.kusCurve,
@@ -437,9 +566,11 @@ document.querySelectorAll('.tab-btn').forEach((btn) => {
     ['kit', 'cfd', 'chassis', 'dynamic'].forEach((t) => {
       document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== activeTab);
     });
-    // Auto-tukar panel graf kanan & bingkai kamera mengikut konteks tab
-    if (activeTab === 'chassis' || activeTab === 'dynamic') switchChartTab('dyn');
-    else switchChartTab('aero');
+    // Auto-tukar panel graf kanan mengikut konteks tab (kecuali jika pengguna sedang memeriksa Litar v(s))
+    if (activeChartTab !== 'lap') {
+      if (activeTab === 'chassis' || activeTab === 'dynamic') switchChartTab('dyn');
+      else switchChartTab('aero');
+    }
 
     if (activeTab === 'dynamic' && prevTab !== 'dynamic') {
       viewer.setCameraPreset('iso', true);
@@ -454,6 +585,14 @@ document.querySelectorAll('.tab-btn').forEach((btn) => {
 
 document.querySelectorAll('.chart-tab-btn').forEach((btn) => {
   btn.onclick = () => switchChartTab(btn.dataset.charttab);
+});
+
+document.querySelectorAll('.track-pill-btn').forEach((btn) => {
+  btn.onclick = () => {
+    activeTrackId = btn.dataset.track;
+    updateTrackPills();
+    updateAll();
+  };
 });
 
 document.querySelectorAll('.cam-btn').forEach((btn) => {

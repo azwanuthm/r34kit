@@ -1,4 +1,4 @@
-// Enjin Fizik Kuasi-3D Berganding v17 — 5 Bidang In Tandem + Amaran Kontekstual + Naratif Sebab-Akibat (BNR34 GT3)
+// Enjin Fizik Kuasi-3D Berganding v18 — 5 Bidang In Tandem + Amaran Kontekstual + Naratif Sebab-Akibat (BNR34 GT3)
 import { CAR_SPECS, WING_PROFILES, PRESETS } from './presets.js';
 
 const RHO = 1.225;  // kg/m^3 (aras laut, 15°C)
@@ -886,8 +886,9 @@ function evaluateFourWheelFriction(p, cur, kusCurrent) {
 }
 
 /**
- * Trio Litar Rujukan Asia Piawai FIA untuk Simulasi Masa Pusingan Jisim-Titik Kuasi-Mantap (v17)
+ * Trio Litar Rujukan Asia Piawai FIA untuk Simulasi Masa Pusingan & Telemetri Surihan Halaju v(s) (v18)
  * Jumlah jarak segmen (arc + straight) menyamai panjang rasmi setiap litar FIA (ds = 5 m, jisim seragam 1,285 kg).
+ * Plot dimulakan tepat dari keluar selekoh terakhir masuk ke Lurus Utama (s = 0 m) supaya lurus utama kekal utuh.
  */
 export const TRACK_CIRCUITS = {
   fuji: {
@@ -898,13 +899,13 @@ export const TRACK_CIRCUITS = {
     lengthM: 4563,
     cornerSharePct: 23,
     segments: [
-      { R: 29,  arc: 100, straight: 415 },  // T1 (TGR Corner) -> Coca-Cola
-      { R: 120, arc: 175, straight: 250 },  // Coca-Cola -> 100R
-      { R: 104, arc: 255, straight: 260 },  // 100R Sweeper -> Advan Hairpin
-      { R: 26,  arc: 95,  straight: 645 },  // Advan Hairpin -> 300R -> Dunlop Chicane
-      { R: 34,  arc: 105, straight: 235 },  // Dunlop -> Sektor 3A
-      { R: 52,  arc: 160, straight: 230 },  // Sektor 3A/3B -> Panasonic Corner (T16)
-      { R: 56,  arc: 163, straight: 1475 }  // Panasonic -> Lurus Utama 1,475 m (Total = 4,563 m)
+      { R: 29,  arc: 100, straight: 415,  cName: 'T1',       sName: 'Lurus T1–T3',     shortMark: true },
+      { R: 120, arc: 175, straight: 250,  cName: 'Coca-Cola',sName: 'Ke 100R',         shortMark: false },
+      { R: 104, arc: 255, straight: 260,  cName: '100R',     sName: 'Ke Advan',        shortMark: true },
+      { R: 26,  arc: 95,  straight: 645,  cName: 'Advan',    sName: 'Lurus 300R',      shortMark: true },
+      { R: 34,  arc: 105, straight: 235,  cName: 'Dunlop',   sName: 'Masuk Sektor 3',  shortMark: true },
+      { R: 52,  arc: 160, straight: 230,  cName: 'Sektor 3', sName: 'Ke T16',          shortMark: false },
+      { R: 56,  arc: 163, straight: 1475, cName: 'T16',      sName: 'Lurus Utama 1.48km', shortMark: true }
     ]
   },
   sepang: {
@@ -915,14 +916,14 @@ export const TRACK_CIRCUITS = {
     lengthM: 5543,
     cornerSharePct: 27,
     segments: [
-      { R: 28,  arc: 112, straight: 488 }, // T1-T2 -> T3-T4
-      { R: 58,  arc: 158, straight: 367 }, // T4 -> T5-T6
-      { R: 136, arc: 315, straight: 320 }, // T5-T6 Fast S -> T7-T8
-      { R: 62,  arc: 195, straight: 290 }, // T7-T8 -> T9
-      { R: 27,  arc: 108, straight: 447 }, // T9 Hairpin -> T10-T11
-      { R: 86,  arc: 212, straight: 308 }, // T11 -> T12-T14
-      { R: 118, arc: 270, straight: 870 }, // T12-T14 -> Back Straight -> T15
-      { R: 27,  arc: 115, straight: 968 }  // T15 Hairpin -> Main Straight (Total = 5,543 m)
+      { R: 28,  arc: 112, straight: 488, cName: 'T1–2',   sName: 'Lurus T2–T4',  shortMark: true },
+      { R: 58,  arc: 158, straight: 367, cName: 'T4',     sName: 'Ke T5–6',      shortMark: false },
+      { R: 136, arc: 315, straight: 320, cName: 'T5–6',   sName: 'Ke T7–8',      shortMark: true },
+      { R: 62,  arc: 195, straight: 290, cName: 'T7–8',   sName: 'Ke T9',        shortMark: false },
+      { R: 27,  arc: 108, straight: 447, cName: 'T9',     sName: 'Lurus T9–T11', shortMark: true },
+      { R: 86,  arc: 212, straight: 308, cName: 'T11',    sName: 'Ke T12–14',    shortMark: false },
+      { R: 118, arc: 270, straight: 870, cName: 'T12–14', sName: 'Lurus Blkg',   shortMark: true },
+      { R: 27,  arc: 115, straight: 968, cName: 'T15',    sName: 'Lurus Utama',  shortMark: true }
     ]
   },
   suzuka: {
@@ -933,14 +934,14 @@ export const TRACK_CIRCUITS = {
     lengthM: 5807,
     cornerSharePct: 33,
     segments: [
-      { R: 126, arc: 250, straight: 245 }, // T1-T2 -> Esses
-      { R: 98,  arc: 420, straight: 220 }, // S-Curves (Esses) -> Dunlop
-      { R: 134, arc: 280, straight: 375 }, // Dunlop -> Degner
-      { R: 60,  arc: 168, straight: 432 }, // Degner -> Hairpin
-      { R: 25,  arc: 110, straight: 582 }, // Hairpin -> 200R/Spoon
-      { R: 112, arc: 340, straight: 845 }, // Spoon -> Back Straight -> 130R
-      { R: 152, arc: 240, straight: 335 }, // 130R -> Casio Chicane
-      { R: 27,  arc: 112, straight: 853 }  // Casio Triangle -> Main Straight (Total = 5,807 m)
+      { R: 126, arc: 250, straight: 245, cName: 'T1–2',   sName: 'Masuk Esses', shortMark: true },
+      { R: 98,  arc: 420, straight: 220, cName: 'Esses',  sName: 'Ke Dunlop',   shortMark: true },
+      { R: 134, arc: 280, straight: 375, cName: 'Dunlop', sName: 'Ke Degner',   shortMark: false },
+      { R: 60,  arc: 168, straight: 432, cName: 'Degner', sName: 'Ke Hairpin',  shortMark: false },
+      { R: 25,  arc: 110, straight: 582, cName: 'Hairpin',sName: 'Lurus 200R',  shortMark: true },
+      { R: 112, arc: 340, straight: 845, cName: 'Spoon',  sName: 'Lurus Blkg',  shortMark: true },
+      { R: 152, arc: 240, straight: 335, cName: '130R',   sName: 'Ke Casio',    shortMark: true },
+      { R: 27,  arc: 112, straight: 853, cName: 'Casio',  sName: 'Lurus Utama', shortMark: false }
     ]
   }
 };
@@ -950,6 +951,35 @@ export function formatLapTime(sec) {
   const m = Math.floor(sec / 60);
   const rem = sec - m * 60;
   return `${m}:${rem < 10 ? '0' : ''}${rem.toFixed(2)}`;
+}
+
+/**
+ * Interpolasi linear telemetri surihan litar pada sebarang jarak s (meter)
+ */
+export function interpTraceAtS(trace, sTarget) {
+  if (!trace || trace.length === 0) return { s: 0, vKmh: 0, t: 0, phase: 'accel', label: '' };
+  if (sTarget <= trace[0].s) return trace[0];
+  const last = trace[trace.length - 1];
+  if (sTarget >= last.s) return last;
+
+  let lo = 0;
+  let hi = trace.length - 1;
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1;
+    if (trace[mid].s <= sTarget) lo = mid;
+    else hi = mid;
+  }
+  const a = trace[lo];
+  const b = trace[hi];
+  const span = Math.max(1e-6, b.s - a.s);
+  const f = (sTarget - a.s) / span;
+  return {
+    s: sTarget,
+    vKmh: a.vKmh + f * (b.vKmh - a.vKmh),
+    t: a.t + f * (b.t - a.t),
+    phase: f < 0.5 ? a.phase : b.phase,
+    label: f < 0.5 ? a.label : b.label
+  };
 }
 
 /**
@@ -986,7 +1016,7 @@ function computeFourWheelCornerAccel(v, p, veh) {
 }
 
 /**
- * Penyelesai Masa Pusingan Jisim-Titik Kuasi-Mantap (Forward-Backward Spatial Integration, ds = 5 m)
+ * Penyelesai Masa Pusingan & Surihan Halaju 3-Fasa v(s) (Forward-Backward Spatial Integration, ds = 5 m)
  * Menggunakan sifat 4-roda sebenar (Cd, Cdf, LLTD ARB, Pacejka MF 5.2, pematuhan suspensi, brek/ABS & ATTESA AWD).
  */
 function simulateSingleCircuit(circuit, p, veh) {
@@ -1007,26 +1037,33 @@ function simulateSingleCircuit(circuit, p, veh) {
     return v;
   });
 
+  let accelSec = 0;
+  let brakeSec = 0;
   let cornerSec = 0;
-  let straightSec = 0;
   let vPeakMs = 0;
+  let vPeakS = 0;
+  let sCum = 0;
+  let tCum = 0;
+
   const nSeg = circuit.segments.length;
+  const rawTrace = [];
+  const landmarks = [];
 
-  // Langkah B, C & D: Integrasi Depan-Belakang beresolusi tinggi (ds = 5 m) di setiap laluan lurus
-  for (let i = 0; i < nSeg; i++) {
-    const seg = circuit.segments[i];
-    const vc = vCorners[i];
-    const vNext = vCorners[(i + 1) % nSeg];
-    cornerSec += seg.arc / vc;
-    if (vc > vPeakMs) vPeakMs = vc;
+  // Putar urutan gelung: mula pada Lurus Utama (segmen nSeg-1 -> Selekoh 0 -> ... -> Selekoh nSeg-1)
+  for (let idx = 0; idx < nSeg; idx++) {
+    const prevIdx = (idx - 1 + nSeg) % nSeg;
+    const straightSeg = circuit.segments[prevIdx];
+    const cornerSeg = circuit.segments[idx];
+    const vStart = vCorners[prevIdx];
+    const vEnd = vCorners[idx];
 
-    const steps = Math.max(8, Math.round(seg.straight / 5));
-    const ds = seg.straight / steps;
+    const steps = Math.max(8, Math.round(straightSeg.straight / 5));
+    const ds = straightSeg.straight / steps;
     const vFwd = new Float64Array(steps + 1);
     const vBwd = new Float64Array(steps + 1);
 
     // Forward Pass (Pecutan)
-    vFwd[0] = vc;
+    vFwd[0] = vStart;
     for (let k = 0; k < steps; k++) {
       const v = Math.max(5.0, vFwd[k]);
       const q = 0.5 * RHO * v * v;
@@ -1041,7 +1078,7 @@ function simulateSingleCircuit(circuit, p, veh) {
     }
 
     // Backward Pass (Zon Brek Automatik)
-    vBwd[steps] = vNext;
+    vBwd[steps] = vEnd;
     for (let k = steps; k > 0; k--) {
       const v = Math.max(5.0, vBwd[k]);
       const q = 0.5 * RHO * v * v;
@@ -1053,17 +1090,83 @@ function simulateSingleCircuit(circuit, p, veh) {
       vBwd[k - 1] = Math.sqrt(v * v + 2 * aBrk * ds);
     }
 
-    // Gabungan Profil Halaju Sebenar: v_k = min(v_fwd, v_bwd)
+    if (idx === 0) {
+      const v0Init = Math.min(vFwd[0], vBwd[0]);
+      rawTrace.push({ s: 0, vKmh: v0Init * 3.6, t: 0, phase: 'accel', label: straightSeg.sName });
+    }
+
+    // Gabungan Profil Halaju Sebenar: v_k = min(v_fwd, v_bwd) + pengelasan fasa Pecut vs Brek
     for (let k = 0; k < steps; k++) {
       const v0 = Math.min(vFwd[k], vBwd[k]);
       const v1 = Math.min(vFwd[k + 1], vBwd[k + 1]);
-      if (v0 > vPeakMs) vPeakMs = v0;
-      if (v1 > vPeakMs) vPeakMs = v1;
-      straightSec += ds / Math.max(1.0, 0.5 * (v0 + v1));
+      const dt = ds / Math.max(1.0, 0.5 * (v0 + v1));
+      const isBraking = vBwd[k + 1] < vFwd[k + 1] && v1 < v0 - 0.02;
+      const phase = isBraking ? 'brake' : 'accel';
+      if (isBraking) brakeSec += dt;
+      else accelSec += dt;
+
+      if (v0 > vPeakMs) { vPeakMs = v0; vPeakS = sCum; }
+      sCum += ds;
+      tCum += dt;
+      if (v1 > vPeakMs) { vPeakMs = v1; vPeakS = sCum; }
+
+      const segLbl = isBraking ? `Brek ${cornerSeg.cName}` : straightSeg.sName;
+      rawTrace.push({ s: sCum, vKmh: v1 * 3.6, t: tCum, phase, label: segLbl });
+    }
+
+    // Segmen Selekoh (Apex Plateau)
+    const vc = vCorners[idx];
+    if (vc > vPeakMs) { vPeakMs = vc; vPeakS = sCum; }
+    landmarks.push({ s: sCum + cornerSeg.arc * 0.5, name: cornerSeg.cName, shortMark: Boolean(cornerSeg.shortMark) });
+
+    const cSteps = 4;
+    const cDs = cornerSeg.arc / cSteps;
+    for (let ck = 0; ck < cSteps; ck++) {
+      const dt = cDs / vc;
+      cornerSec += dt;
+      sCum += cDs;
+      tCum += dt;
+      rawTrace.push({ s: sCum, vKmh: vc * 3.6, t: tCum, phase: 'corner', label: cornerSeg.cName });
     }
   }
 
+  // Persampelan pintar (~160-190 titik): kekalkan 100% bucu peralihan fasa (titik brek/masuk/keluar) & puncak
+  const trace = [rawTrace[0]];
+  let lastSavedS = 0;
+  for (let i = 1; i < rawTrace.length - 1; i++) {
+    const prev = rawTrace[i - 1];
+    const cur = rawTrace[i];
+    const next = rawTrace[i + 1];
+    const isTransition = cur.phase !== prev.phase || cur.phase !== next.phase;
+    const isLocalPeak = cur.vKmh >= prev.vKmh && cur.vKmh > next.vKmh;
+    if (isTransition || isLocalPeak || (cur.s - lastSavedS >= 28)) {
+      trace.push(cur);
+      lastSavedS = cur.s;
+    }
+  }
+  trace.push(rawTrace[rawTrace.length - 1]);
+
+  const straightSec = accelSec + brakeSec;
   const totalSec = cornerSec + straightSec;
+
+  // Kira masa 3 Sektor (S1, S2, S3) tepat pada 1/3 dan 2/3 jarak litar
+  const tS1End = interpTraceAtS(rawTrace, circuit.lengthM / 3).t;
+  const tS2End = interpTraceAtS(rawTrace, (circuit.lengthM * 2) / 3).t;
+  const sectors = [
+    { id: 'S1', sec: tS1End },
+    { id: 'S2', sec: tS2End - tS1End },
+    { id: 'S3', sec: totalSec - tS2End }
+  ];
+
+  const phaseTimes = {
+    accelSec,
+    brakeSec,
+    cornerSec,
+    accelPct: (accelSec / Math.max(1e-6, totalSec)) * 100,
+    brakePct: (brakeSec / Math.max(1e-6, totalSec)) * 100,
+    cornerPct: (cornerSec / Math.max(1e-6, totalSec)) * 100
+  };
+
   return {
     id: circuit.id,
     name: circuit.name,
@@ -1075,7 +1178,12 @@ function simulateSingleCircuit(circuit, p, veh) {
     cornerSec,
     straightSec,
     vPeakKmh: vPeakMs * 3.6,
-    formatted: formatLapTime(totalSec)
+    vPeakS,
+    formatted: formatLapTime(totalSec),
+    phaseTimes,
+    sectors,
+    landmarks,
+    trace
   };
 }
 

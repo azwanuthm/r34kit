@@ -1,9 +1,9 @@
 {
   "name": "studio-cad-aero-kereta-gt3",
-  "version": "1.17.0",
+  "version": "1.18.0",
   "private": true,
   "type": "module",
-  "description": "Studio CAD 3D & Makmal Maya Aerodinamik-Dinamik BNR34 GT3 \u2014 Trio Litar Asia (Fuji, Sepang, Suzuka), Integrasi \u0394s=5m & Cengkaman Sisi 4-Roda LLTD",
+  "description": "Studio CAD 3D & Makmal Maya Aerodinamik-Dinamik BNR34 GT3 \u2014 Surihan Halaju 3-Fasa Trio Litar Asia v(s), Delta Masa F1 \u0394t(s) & Laporan Akordion",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
