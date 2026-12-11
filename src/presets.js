@@ -1,4 +1,4 @@
-// Spesifikasi Calibrated Nissan Skyline GT-R (BNR34) GT3, 4 Pratetap Industri & 6 Senario Paradoks (v14)
+// Spesifikasi Calibrated Nissan Skyline GT-R (BNR34) GT3, 4 Pratetap Industri & 6 Senario Paradoks (v19)
 
 export const CAR_SPECS = {
   name: 'Nissan Skyline GT-R (BNR34) — Gaya GT3',
@@ -45,6 +45,8 @@ export const CAR_SPECS = {
   defaultBrakeBiasFront: 59.0,
   defaultAwdFrontPct: 30,
   defaultAbsEnabled: false,
+  defaultLapAutoDrs: false,
+  defaultLapAutoAirbrake: false,
   // Pecahan seretan badan asas (Jumlah baseCd = 0.270)
   baseCdForm: 0.175,
   baseCdFriction: 0.055,
@@ -125,6 +127,8 @@ export const PRESETS = {
       brakeBiasFront: 59.0,
       awdFrontPct: 30,
       absEnabled: false,
+      lapAutoDrs: false,
+      lapAutoAirbrake: false,
       trackSurface: 'bumpy'
     }
   },
@@ -163,6 +167,8 @@ export const PRESETS = {
       brakeBiasFront: 60.0,
       awdFrontPct: 25,
       absEnabled: false,
+      lapAutoDrs: false,
+      lapAutoAirbrake: false,
       trackSurface: 'smooth'
     }
   },
@@ -201,6 +207,8 @@ export const PRESETS = {
       brakeBiasFront: 58.5,
       awdFrontPct: 38,
       absEnabled: false,
+      lapAutoDrs: false,
+      lapAutoAirbrake: false,
       trackSurface: 'smooth'
     }
   },
@@ -239,6 +247,8 @@ export const PRESETS = {
       brakeBiasFront: 62.0,
       awdFrontPct: 20,
       absEnabled: false,
+      lapAutoDrs: false,
+      lapAutoAirbrake: false,
       trackSurface: 'bumpy'
     }
   }
@@ -250,7 +260,7 @@ export const TRACK_SCENARIOS = {
     label: 'Selekoh Laju',
     sub: '200 km/j · 1.25G',
     desc: 'Menguji keseimbangan Aero + ARB (LLTD) + Tayar MF 5.2 semasa membelok laju. Perhatikan laluan CoG, Ghost Car, olengan casis, dan bulatan cengkaman.',
-    challenge: 'Naikkan Daya Selekoh ke 1.95G dan lihat tayar mana tepu dahulu, kemudian tukar ke permukaan Basah di Tab 3 untuk melihat impak geseran.',
+    challenge: 'Naikkan Daya Selekoh ke 1.95G dan lihat tayar mana tepu dahulu, kemudian tukar ke permukaan Basah di Tab 3 (Litar) untuk melihat impak geseran.',
     speedKmh: 200,
     maneuverAyG: 1.25,
     brakingG: 0.0,
@@ -263,7 +273,7 @@ export const TRACK_SCENARIOS = {
     label: 'Brek & Masuk',
     sub: '165 km/j · 1.4G · 0.65G Sisi',
     desc: 'Simulasi trail-braking keras — hidung menjunam, berat berpindah ke depan, dan imbangan brek menentukan kestabilan ekor.',
-    challenge: 'Turunkan Brake Bias di Tab 3 ke 52% F untuk melihat tayar belakang terkunci & Spin-Out, kemudian hidupkan Motorsport ABS (ON) untuk membandingkannya.',
+    challenge: 'Turunkan Brake Bias di Tab 2 (Casis) ke 52% F untuk melihat tayar belakang terkunci & Spin-Out, kemudian hidupkan Motorsport ABS (ON) untuk membandingkannya.',
     speedKmh: 165,
     maneuverAyG: 0.65,
     brakingG: 1.4,
@@ -276,7 +286,7 @@ export const TRACK_SCENARIOS = {
     label: 'Keluar Hairpin',
     sub: '75 km/j · 0.90G · 100% Gas',
     desc: 'Paradoks Kelajuan Rendah: tork gear rendah (F = P/v) berada pada kemuncak ketika downforce (∝ V²) hampir sifar, memecahkan cengkaman belakang!',
-    challenge: 'Cari bukaan Gas (%) maksimum sebelum tayar belakang pecah cengkaman pada 75 km/j, atau naikkan ATTESA di Tab 3 ke 44:56 untuk menambah traksi.',
+    challenge: 'Cari bukaan Gas (%) maksimum sebelum tayar belakang pecah cengkaman pada 75 km/j, atau naikkan ATTESA di Tab 2 (Casis) ke 44:56 untuk menambah traksi.',
     speedKmh: 75,
     maneuverAyG: 0.90,
     brakingG: 0.0,
@@ -315,7 +325,7 @@ export const TRACK_SCENARIOS = {
     label: 'Brek Hujung Lurus',
     sub: '285 km/j · 1.8G · 0G Sisi',
     desc: 'Ujian Choking Splitter: gabungan beban downforce 285 km/j dan pemindahan berat brek 1.8G memampatkan spring hadapan ke ambang kritikal 38 mm.',
-    challenge: 'Semak sama ada Front Splitter tercekik (h_f < 38 mm) dan bertukar merah. Keraskan Spring Hadapan di Tab 3 atau naikkan h_f statik di Tab 1.',
+    challenge: 'Semak sama ada Front Splitter tercekik (h_f < 38 mm) dan bertukar merah. Keraskan Spring Hadapan di Tab 2 (Casis) atau naikkan h_f statik di Tab 1.',
     speedKmh: 285,
     maneuverAyG: 0.0,
     brakingG: 1.8,

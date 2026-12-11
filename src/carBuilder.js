@@ -1,4 +1,4 @@
-// Pembina Geometri 3D Parametrik BNR34 GT3 v14 + Visualisasi Dinamik Pemanduan Kontekstual (Gaya aero-ebon)
+// Pembina Geometri 3D Parametrik BNR34 GT3 v19 + Visualisasi Dinamik Pemanduan Kontekstual (Gaya aero-ebon)
 import * as THREE from 'three';
 import { CAR_SPECS, WING_PROFILES } from './presets.js';
 
@@ -278,7 +278,7 @@ export function buildCarAssembly(aeroResult, vizOptions, clippingPlanes) {
   const dyn = aeroResult.dynamics4W;
   const isDynamicTab = vizOptions.activeTab === 'dynamic';
   const isChassisTab = vizOptions.activeTab === 'chassis';
-  const isWindTunnelTab = vizOptions.activeTab === 'kit' || vizOptions.activeTab === 'cfd';
+  const isWindTunnelTab = vizOptions.activeTab === 'kit' || vizOptions.activeTab === 'circuit';
   const showLabels = vizOptions.showLabels !== false;
   const showGhostCar = vizOptions.showGhostCar !== false;
 

@@ -21,7 +21,7 @@ import {
 
 let state = { ...PRESETS.gt3_sepang.params };
 let activePresetId = 'gt3_sepang';
-let activeTab = 'kit'; // 'kit' | 'cfd' | 'chassis' | 'dynamic'
+let activeTab = 'kit'; // 'kit' | 'chassis' | 'circuit' | 'dynamic'
 let activeChartTab = 'aero'; // 'aero' | 'dyn' | 'lap'
 let activeTrackId = 'fuji'; // 'fuji' | 'sepang' | 'suzuka'
 let refResult = null;
@@ -332,6 +332,30 @@ function syncInputsFromState() {
   btnAir.className = `py-2 px-2 rounded-xl border text-xs font-semibold transition ${
     state.airbrakeActive ? 'bg-amber-500 text-white border-amber-500' : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-amber-50'
   }`;
+
+  const btnLapDrs = document.getElementById('btn-lap-drs');
+  if (btnLapDrs) {
+    btnLapDrs.disabled = !state.wingEnabled;
+    btnLapDrs.style.opacity = state.wingEnabled ? '1' : '0.45';
+    btnLapDrs.textContent = state.lapAutoDrs ? 'Auto-DRS: ON (Lurus)' : 'Auto-DRS: OFF';
+    btnLapDrs.className = `py-2 px-2 rounded-xl border text-[11px] font-semibold transition ${
+      state.lapAutoDrs
+        ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
+        : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-emerald-50'
+    }`;
+  }
+
+  const btnLapAir = document.getElementById('btn-lap-airbrake');
+  if (btnLapAir) {
+    btnLapAir.disabled = !state.wingEnabled;
+    btnLapAir.style.opacity = state.wingEnabled ? '1' : '0.45';
+    btnLapAir.textContent = state.lapAutoAirbrake ? 'Auto-Airbrake: ON' : 'Auto-Airbrake: OFF';
+    btnLapAir.className = `py-2 px-2 rounded-xl border text-[11px] font-semibold transition ${
+      state.lapAutoAirbrake
+        ? 'bg-amber-500 text-white border-amber-500 shadow-sm'
+        : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-amber-50'
+    }`;
+  }
 }
 
 let lastResult = null;
@@ -347,7 +371,7 @@ function scheduleUpdate() {
 }
 
 function updateAll() {
-  const isWindTunnel = (activeTab === 'kit' || activeTab === 'cfd');
+  const isWindTunnel = (activeTab === 'kit');
   const res = solveCarAero(state, { isWindTunnel });
   lastResult = res;
   const p = res.params;
@@ -478,7 +502,7 @@ function updateAll() {
   // Diagnostik Pintar Kontekstual (hanya dipaparkan jika ada amaran, atau ringkas jika sihat di Tab 1-3)
   const diagBox = document.getElementById('diag-box');
   if (res.warnings.length === 0) {
-    diagBox.innerHTML = activeTab === 'dynamic'
+    diagBox.innerHTML = (activeTab === 'dynamic' || activeTab === 'circuit')
       ? ''
       : `<div class="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-[11px] text-emerald-800">
           <strong>✓ Reka Bentuk Seimbang:</strong> Aliran lancar (L/D ${res.ldRatio.toFixed(2)}), imbangan ${res.aeroBalanceLabel}, dan K<sub>us</sub> stabil (${res.kusCurrent >= 0 ? '+' : ''}${res.kusCurrent.toFixed(2)} °/g).
@@ -531,6 +555,65 @@ function updateAll() {
         : '2. Pecahan Fasa &amp; Masa Sektor (S1–S3)';
     }
     attachLapTraceHover(curTr, refTr);
+
+    // Kemas kini Tab 3 (Litar): Kad Trio Asia, Profil Litar & Kad Nasihat Jurutera Litar
+    const cGrid = document.getElementById('circuit-card-grid');
+    if (cGrid) {
+      const tracksArr = [res.virtualLaps.fuji, res.virtualLaps.sepang, res.virtualLaps.suzuka];
+      cGrid.innerHTML = tracksArr.map((tr) => {
+        const isSel = tr.id === activeTrackId;
+        const isRec = tr.id === res.virtualLaps.bestTrackId;
+        let subLine = `${tr.vPeakKmh.toFixed(0)} km/j`;
+        if (refResult && refResult.virtualLaps && refResult.virtualLaps[tr.id]) {
+          const dt = tr.totalSec - refResult.virtualLaps[tr.id].totalSec;
+          subLine = `${dt >= 0 ? '+' : ''}${dt.toFixed(2)}s`;
+        }
+        return `
+          <button type="button" data-circuit-pick="${tr.id}" class="circuit-pick-btn px-2 py-2 rounded-xl text-left border transition ${
+            isSel
+              ? 'bg-blue-600 text-white border-blue-600 shadow-sm'
+              : 'bg-white text-slate-800 border-slate-200 hover:border-blue-400 hover:bg-blue-50/50'
+          }">
+            <div class="flex items-center justify-between text-[10.5px] font-bold">
+              <span>${tr.shortName}</span>
+              ${isRec ? `<span class="w-1.5 h-1.5 rounded-full ${isSel ? 'bg-amber-300' : 'bg-blue-600'}" title="Karakter litar paling sesuai"></span>` : ''}
+            </div>
+            <div class="font-mono text-[11.5px] font-bold mt-0.5">${tr.formatted}</div>
+            <div class="font-mono text-[9px] ${isSel ? 'text-blue-100' : 'text-slate-500'}">${subLine}</div>
+          </button>`;
+      }).join('');
+      cGrid.querySelectorAll('.circuit-pick-btn').forEach((b) => {
+        b.onclick = () => {
+          activeTrackId = b.dataset.circuitPick;
+          updateTrackPills();
+          updateAll();
+        };
+      });
+    }
+
+    const cProfEl = document.getElementById('circuit-profile-desc');
+    if (cProfEl) {
+      cProfEl.innerHTML = `<strong>${curTr.name} (${(curTr.lengthM / 1000).toFixed(2)} km):</strong> ${curTr.profileDesc}`;
+    }
+
+    const cAdvEl = document.getElementById('circuit-advice-box');
+    if (cAdvEl) {
+      const pt = curTr.phaseTimes;
+      const aeroTags = [
+        p.lapAutoDrs ? '<span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[9px] font-mono">AUTO-DRS</span>' : '',
+        p.lapAutoAirbrake ? '<span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[9px] font-mono">AUTO-AIRBRK</span>' : ''
+      ].filter(Boolean).join(' ');
+      cAdvEl.innerHTML = `
+        <div class="flex items-center justify-between pb-1.5 border-b border-slate-800">
+          <span class="font-bold text-white text-[11.5px]">Nasihat Jurutera · ${curTr.shortName}</span>
+          <div class="flex items-center gap-1">${aeroTags || '<span class="text-[9.5px] font-mono text-sky-300">Aero Asas</span>'}</div>
+        </div>
+        <div class="flex justify-between text-[10.5px] font-mono text-slate-300">
+          <span>Pecut ${pt.accelPct.toFixed(0)}% · Selekoh ${pt.cornerPct.toFixed(0)}% · Brek ${pt.brakePct.toFixed(0)}%</span>
+          <span class="text-sky-300 font-bold">V<sub>pk</sub> ${curTr.vPeakKmh.toFixed(0)}</span>
+        </div>
+        <p class="text-[11px] text-slate-200 leading-relaxed pt-0.5">${curTr.advice}</p>`;
+    }
   }
   document.getElementById('chart-kus').innerHTML = renderKusCurveSVG(
     res.kusCurve,
@@ -563,14 +646,14 @@ document.querySelectorAll('.tab-btn').forEach((btn) => {
       const on = b.dataset.tab === activeTab;
       b.className = `tab-btn py-1.5 rounded-lg transition ${on ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`;
     });
-    ['kit', 'cfd', 'chassis', 'dynamic'].forEach((t) => {
+    ['kit', 'chassis', 'circuit', 'dynamic'].forEach((t) => {
       document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== activeTab);
     });
-    // Auto-tukar panel graf kanan mengikut konteks tab (kecuali jika pengguna sedang memeriksa Litar v(s))
-    if (activeChartTab !== 'lap') {
-      if (activeTab === 'chassis' || activeTab === 'dynamic') switchChartTab('dyn');
-      else switchChartTab('aero');
-    }
+    // Pemetaan 1-ke-1 antara Tab Kiri dan Panel Graf Kanan:
+    // 1. Kit -> Aero | 2. Casis -> Dinamik | 3. Litar -> Litar v(s) | 4. Dinamik -> Dinamik
+    if (activeTab === 'kit') switchChartTab('aero');
+    else if (activeTab === 'circuit') switchChartTab('lap');
+    else switchChartTab('dyn');
 
     if (activeTab === 'dynamic' && prevTab !== 'dynamic') {
       viewer.setCameraPreset('iso', true);
@@ -777,12 +860,40 @@ function triggerStepExport(includeDomain) {
   cadWorker.postMessage({ type: 'EXPORT_STEP', params: state, includeDomain });
 }
 
-document.getElementById('btn-step-car').onclick = () => triggerStepExport(false);
-document.getElementById('btn-step-cfd').onclick = () => triggerStepExport(true);
-document.getElementById('btn-stl').onclick = () => exportSTLFromScene(viewer.getCarRootForSTL());
-document.getElementById('btn-csv').onclick = () => exportSpeedSweepCSV(state);
-document.getElementById('btn-txt').onclick = () => exportParamsTXT(lastResult);
-document.getElementById('btn-report-html').onclick = () => exportLearningReportHTML(lastResult);
+document.getElementById('btn-lap-drs').onclick = () => {
+  activePresetId = 'custom';
+  state.lapAutoDrs = !state.lapAutoDrs;
+  syncInputsFromState();
+  renderPresetButtons();
+  updateAll();
+};
+
+document.getElementById('btn-lap-airbrake').onclick = () => {
+  activePresetId = 'custom';
+  state.lapAutoAirbrake = !state.lapAutoAirbrake;
+  syncInputsFromState();
+  renderPresetButtons();
+  updateAll();
+};
+
+const exportMenuBtn = document.getElementById('btn-export-menu');
+const exportDropdown = document.getElementById('export-dropdown');
+const closeExportMenu = () => exportDropdown.classList.add('hidden');
+exportMenuBtn.onclick = (e) => {
+  e.stopPropagation();
+  exportDropdown.classList.toggle('hidden');
+};
+document.addEventListener('click', (e) => {
+  if (!exportDropdown.contains(e.target) && e.target !== exportMenuBtn) {
+    closeExportMenu();
+  }
+});
+
+document.getElementById('btn-step-car').onclick = () => { closeExportMenu(); triggerStepExport(false); };
+document.getElementById('btn-step-cfd').onclick = () => { closeExportMenu(); triggerStepExport(true); };
+document.getElementById('btn-stl').onclick = () => { closeExportMenu(); exportSTLFromScene(viewer.getCarRootForSTL()); };
+document.getElementById('btn-csv').onclick = () => { closeExportMenu(); exportSpeedSweepCSV(state); };
+document.getElementById('btn-txt').onclick = () => { closeExportMenu(); exportParamsTXT(lastResult); };
 document.getElementById('btn-report-top').onclick = () => exportLearningReportHTML(lastResult);
 
 const modal = document.getElementById('modal-guide');
