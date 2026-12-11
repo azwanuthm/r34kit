@@ -1,4 +1,4 @@
-// Enjin Fizik Kuasi-3D Berganding v16 — 5 Bidang In Tandem + Amaran Kontekstual + Naratif Sebab-Akibat (BNR34 GT3)
+// Enjin Fizik Kuasi-3D Berganding v17 — 5 Bidang In Tandem + Amaran Kontekstual + Naratif Sebab-Akibat (BNR34 GT3)
 import { CAR_SPECS, WING_PROFILES, PRESETS } from './presets.js';
 
 const RHO = 1.225;  // kg/m^3 (aras laut, 15°C)
@@ -837,12 +837,14 @@ function evaluateFourWheelFriction(p, cur, kusCurrent) {
     }
   }
 
-  // Semakan Imbangan Brek optimum pada rujukan brek semasa (atau 1.4G jika tidak membrek)
+  // Semakan Imbangan Brek optimum berpemberat Pacejka mu_x(Fz) pada rujukan brek semasa (atau 1.4G jika tidak membrek)
   const brkRefG = (p.activeScenario === 'braking' || p.activeScenario === 'heavy_brake') ? p.brakingG : 1.4;
   const dFzBrkRef = (CAR_SPECS.mass_kg * (brkRefG * G) * CAR_SPECS.cogHeight_m) / WB;
   const fzF_brk = Math.max(500, Wf + cur.F_df_front + dFzBrkRef);
   const fzR_brk = Math.max(500, Wr + cur.F_df_rear - dFzBrkRef);
-  const optBrakeBiasPct = (fzF_brk / (fzF_brk + fzR_brk)) * 100;
+  const fxMaxF_brk = 2 * pacejkaTireProps(fzF_brk / 2, p.trackSurface).FxMax;
+  const fxMaxR_brk = 2 * pacejkaTireProps(fzR_brk / 2, p.trackSurface).FxMax;
+  const optBrakeBiasPct = (fxMaxF_brk / Math.max(100, fxMaxF_brk + fxMaxR_brk)) * 100;
   const brakeBiasDelta = p.brakeBiasFront - optBrakeBiasPct;
 
   let brakeVerdict = 'Imbangan Brek Ideal';
@@ -884,24 +886,25 @@ function evaluateFourWheelFriction(p, cur, kusCurrent) {
 }
 
 /**
- * 3 Litar Rujukan Piawai FIA untuk Simulasi Masa Pusingan Jisim-Titik Kuasi-Mantap (Forward-Backward Integration)
- * Jumlah jarak segmen (arc + straight) menyamai panjang rasmi setiap litar FIA.
+ * Trio Litar Rujukan Asia Piawai FIA untuk Simulasi Masa Pusingan Jisim-Titik Kuasi-Mantap (v17)
+ * Jumlah jarak segmen (arc + straight) menyamai panjang rasmi setiap litar FIA (ds = 5 m, jisim seragam 1,285 kg).
  */
 export const TRACK_CIRCUITS = {
-  monza: {
-    id: 'monza',
-    name: 'Monza (Litar Lurus)',
-    shortName: 'Monza',
-    styleLabel: 'Lurus Panjang',
-    lengthM: 5793,
-    cornerSharePct: 16,
+  fuji: {
+    id: 'fuji',
+    name: 'Fuji Speedway (Litar Lurus)',
+    shortName: 'Fuji',
+    styleLabel: 'Lurus 1.48 km',
+    lengthM: 4563,
+    cornerSharePct: 23,
     segments: [
-      { R: 26,  arc: 90,  straight: 1090 }, // Prima Variante -> Curva Grande -> Roggia
-      { R: 28,  arc: 95,  straight: 540 },  // Roggia -> Lesmo 1
-      { R: 72,  arc: 130, straight: 220 },  // Lesmo 1 -> Lesmo 2
-      { R: 80,  arc: 140, straight: 980 },  // Lesmo 2 -> Serraglio -> Ascari
-      { R: 98,  arc: 220, straight: 940 },  // Ascari -> Back Straight -> Parabolica
-      { R: 110, arc: 248, straight: 1100 }  // Parabolica -> Main Straight (Total = 5,793 m)
+      { R: 29,  arc: 100, straight: 415 },  // T1 (TGR Corner) -> Coca-Cola
+      { R: 120, arc: 175, straight: 250 },  // Coca-Cola -> 100R
+      { R: 104, arc: 255, straight: 260 },  // 100R Sweeper -> Advan Hairpin
+      { R: 26,  arc: 95,  straight: 645 },  // Advan Hairpin -> 300R -> Dunlop Chicane
+      { R: 34,  arc: 105, straight: 235 },  // Dunlop -> Sektor 3A
+      { R: 52,  arc: 160, straight: 230 },  // Sektor 3A/3B -> Panasonic Corner (T16)
+      { R: 56,  arc: 163, straight: 1475 }  // Panasonic -> Lurus Utama 1,475 m (Total = 4,563 m)
     ]
   },
   sepang: {
@@ -912,14 +915,14 @@ export const TRACK_CIRCUITS = {
     lengthM: 5543,
     cornerSharePct: 27,
     segments: [
-      { R: 25,  arc: 115, straight: 485 }, // T1-T2 -> T3-T4
-      { R: 52,  arc: 160, straight: 365 }, // T4 -> T5-T6
-      { R: 130, arc: 320, straight: 315 }, // T5-T6 Fast S -> T7-T8
-      { R: 58,  arc: 200, straight: 285 }, // T7-T8 -> T9
-      { R: 24,  arc: 110, straight: 445 }, // T9 Hairpin -> T10-T11
-      { R: 82,  arc: 215, straight: 305 }, // T11 -> T12-T14
-      { R: 112, arc: 275, straight: 865 }, // T12-T14 -> Back Straight -> T15
-      { R: 24,  arc: 118, straight: 965 }  // T15 Hairpin -> Main Straight (Total = 5,543 m)
+      { R: 28,  arc: 112, straight: 488 }, // T1-T2 -> T3-T4
+      { R: 58,  arc: 158, straight: 367 }, // T4 -> T5-T6
+      { R: 136, arc: 315, straight: 320 }, // T5-T6 Fast S -> T7-T8
+      { R: 62,  arc: 195, straight: 290 }, // T7-T8 -> T9
+      { R: 27,  arc: 108, straight: 447 }, // T9 Hairpin -> T10-T11
+      { R: 86,  arc: 212, straight: 308 }, // T11 -> T12-T14
+      { R: 118, arc: 270, straight: 870 }, // T12-T14 -> Back Straight -> T15
+      { R: 27,  arc: 115, straight: 968 }  // T15 Hairpin -> Main Straight (Total = 5,543 m)
     ]
   },
   suzuka: {
@@ -928,16 +931,16 @@ export const TRACK_CIRCUITS = {
     shortName: 'Suzuka',
     styleLabel: 'Selekoh Laju',
     lengthM: 5807,
-    cornerSharePct: 34,
+    cornerSharePct: 33,
     segments: [
-      { R: 120, arc: 255, straight: 240 }, // T1-T2 -> Esses
-      { R: 92,  arc: 430, straight: 210 }, // S-Curves (Esses) -> Dunlop
-      { R: 128, arc: 285, straight: 370 }, // Dunlop -> Degner
-      { R: 56,  arc: 170, straight: 430 }, // Degner -> Hairpin
-      { R: 22,  arc: 112, straight: 580 }, // Hairpin -> 200R/Spoon
-      { R: 106, arc: 345, straight: 840 }, // Spoon -> Back Straight -> 130R
-      { R: 145, arc: 245, straight: 330 }, // 130R -> Casio Chicane
-      { R: 24,  arc: 115, straight: 850 }  // Casio Triangle -> Main Straight (Total = 5,807 m)
+      { R: 126, arc: 250, straight: 245 }, // T1-T2 -> Esses
+      { R: 98,  arc: 420, straight: 220 }, // S-Curves (Esses) -> Dunlop
+      { R: 134, arc: 280, straight: 375 }, // Dunlop -> Degner
+      { R: 60,  arc: 168, straight: 432 }, // Degner -> Hairpin
+      { R: 25,  arc: 110, straight: 582 }, // Hairpin -> 200R/Spoon
+      { R: 112, arc: 340, straight: 845 }, // Spoon -> Back Straight -> 130R
+      { R: 152, arc: 240, straight: 335 }, // 130R -> Casio Chicane
+      { R: 27,  arc: 112, straight: 853 }  // Casio Triangle -> Main Straight (Total = 5,807 m)
     ]
   }
 };
@@ -950,8 +953,41 @@ export function formatLapTime(sec) {
 }
 
 /**
- * Penyelesai Masa Pusingan Jisim-Titik Kuasi-Mantap (Forward-Backward Spatial Integration, ds ≈ 20 m)
- * Menggunakan sifat kenderaan sebenar (Cd, Cdf, Pacejka MF 5.2, pematuhan suspensi, imbangan aero, brek/ABS & ATTESA AWD).
+ * Keupayaan Pecutan Sisi 4-Roda Pacejka MF 5.2 (merangkumi LLTD ARB, agihan Aero Depan:Blkg & kepekaan beban tayar!)
+ */
+function computeFourWheelCornerAccel(v, p, veh) {
+  const M = CAR_SPECS.mass_kg;
+  const W = M * G;
+  const Wf = W * CAR_SPECS.cogFrontRatio;
+  const Wr = W * (1 - CAR_SPECS.cogFrontRatio);
+  const q = 0.5 * RHO * v * v;
+  const dfTot = q * CAR_SPECS.frontalArea_m2 * veh.Cdf;
+  const fzF_tot = Math.max(600, Wf + dfTot * veh.aeroFrontFrac);
+  const fzR_tot = Math.max(600, Wr + dfTot * (1 - veh.aeroFrontFrac));
+
+  const wHi = clamp((v * 3.6 - 80) / 120, 0, 1);
+  const eff = (1 - wHi) * veh.effLow + wHi * veh.effHigh;
+
+  let ayG = 1.5;
+  for (let k = 0; k < 3; k++) {
+    const fzFL = Math.max(120, fzF_tot / 2 - veh.dFzF * ayG);
+    const fzFR = Math.max(120, fzF_tot / 2 + veh.dFzF * ayG);
+    const fzRL = Math.max(120, fzR_tot / 2 - veh.dFzR * ayG);
+    const fzRR = Math.max(120, fzR_tot / 2 + veh.dFzR * ayG);
+
+    const FyCapF = pacejkaTireProps(fzFL, p.trackSurface).FyMax + pacejkaTireProps(fzFR, p.trackSurface).FyMax;
+    const FyCapR = pacejkaTireProps(fzRL, p.trackSurface).FyMax + pacejkaTireProps(fzRR, p.trackSurface).FyMax;
+
+    const ayTotal = (FyCapF + FyCapR) / W;
+    const ayAxleMin = Math.min(FyCapF / Wf, FyCapR / Wr);
+    ayG = (0.40 * ayAxleMin + 0.60 * ayTotal) * eff;
+  }
+  return ayG * G;
+}
+
+/**
+ * Penyelesai Masa Pusingan Jisim-Titik Kuasi-Mantap (Forward-Backward Spatial Integration, ds = 5 m)
+ * Menggunakan sifat 4-roda sebenar (Cd, Cdf, LLTD ARB, Pacejka MF 5.2, pematuhan suspensi, brek/ABS & ATTESA AWD).
  */
 function simulateSingleCircuit(circuit, p, veh) {
   const M = CAR_SPECS.mass_kg;
@@ -959,18 +995,13 @@ function simulateSingleCircuit(circuit, p, veh) {
   const A_ref = CAR_SPECS.frontalArea_m2;
   const P_wheel = CAR_SPECS.enginePower_W * CAR_SPECS.drivetrainEff;
   const Crr = CAR_SPECS.rollingResistance;
-  const { Cd, Cdf, effLow, effHigh, awdEff, brkEff } = veh;
+  const { Cd, Cdf, awdEff, brkEff } = veh;
 
-  // Langkah A: Halaju maksimum setiap selekoh v_c,i melalui 5 lelaran titik tetap
+  // Langkah A: Halaju maksimum setiap selekoh v_c,i menggunakan cengkaman sisi 4-roda LLTD (5 lelaran)
   const vCorners = circuit.segments.map((seg) => {
     let v = Math.sqrt(Math.max(0.5, 1.35 * G * seg.R));
     for (let iter = 0; iter < 5; iter++) {
-      const q = 0.5 * RHO * v * v;
-      const fz = Math.max(2000, W + q * A_ref * Cdf);
-      const muY = pacejkaTireProps(fz / 4, p.trackSurface).muY;
-      const wHi = clamp((v * 3.6 - 80) / 120, 0, 1);
-      const eff = (1 - wHi) * effLow + wHi * effHigh;
-      const aLat = muY * eff * (fz / M);
+      const aLat = computeFourWheelCornerAccel(v, p, veh);
       v = Math.sqrt(Math.max(4.0, aLat * seg.R));
     }
     return v;
@@ -981,7 +1012,7 @@ function simulateSingleCircuit(circuit, p, veh) {
   let vPeakMs = 0;
   const nSeg = circuit.segments.length;
 
-  // Langkah B, C & D: Integrasi Depan-Belakang (Forward Accel vs Backward Brake) di setiap laluan lurus
+  // Langkah B, C & D: Integrasi Depan-Belakang beresolusi tinggi (ds = 5 m) di setiap laluan lurus
   for (let i = 0; i < nSeg; i++) {
     const seg = circuit.segments[i];
     const vc = vCorners[i];
@@ -989,7 +1020,7 @@ function simulateSingleCircuit(circuit, p, veh) {
     cornerSec += seg.arc / vc;
     if (vc > vPeakMs) vPeakMs = vc;
 
-    const steps = Math.max(4, Math.round(seg.straight / 20));
+    const steps = Math.max(8, Math.round(seg.straight / 5));
     const ds = seg.straight / steps;
     const vFwd = new Float64Array(steps + 1);
     const vBwd = new Float64Array(steps + 1);
@@ -1049,16 +1080,16 @@ function simulateSingleCircuit(circuit, p, veh) {
 }
 
 function computeVirtualLapTimes(p, veh) {
-  const monza = simulateSingleCircuit(TRACK_CIRCUITS.monza, p, veh);
+  const fuji = simulateSingleCircuit(TRACK_CIRCUITS.fuji, p, veh);
   const sepang = simulateSingleCircuit(TRACK_CIRCUITS.sepang, p, veh);
   const suzuka = simulateSingleCircuit(TRACK_CIRCUITS.suzuka, p, veh);
 
   // Tentukan karakter litar paling sesuai berdasarkan nisbah kelajuan puncak vs cengkaman selekoh
   let bestTrackId = 'sepang';
-  if (veh.Cdf < 0.78 && veh.Cd < 0.345) bestTrackId = 'monza';
+  if (veh.Cdf < 0.78 && veh.Cd < 0.345) bestTrackId = 'fuji';
   else if (veh.Cdf > 1.12) bestTrackId = 'suzuka';
 
-  return { monza, sepang, suzuka, bestTrackId };
+  return { fuji, sepang, suzuka, bestTrackId };
 }
 
 export function solveCarAero(rawParams, options = {}) {
@@ -1242,7 +1273,7 @@ export function solveCarAero(rawParams, options = {}) {
   const aBrakeAvg = (muEffBrake * brakeEff * fzMid + stMidBrake.totalDrag) / CAR_SPECS.mass_kg;
   const brakingDist200to80_m = (v1 * v1 - v2 * v2) / (2 * aBrakeAvg);
 
-  // 9B. Simulasi Masa Pusingan 3 Litar Maya (Monza, Sepang, Suzuka) — Sifat Kereta Tulen (bebas daripada slider speedKmh!)
+  // 9B. Simulasi Masa Pusingan Trio Litar Asia (Fuji, Sepang, Suzuka) — Cengkaman 4-Roda LLTD & ds = 5 m
   let virtualLaps = null;
   if (!options.skipVirtualLaps) {
     const WB_m = CAR_SPECS.wheelbase_mm / 1000;
@@ -1251,19 +1282,26 @@ export function solveCarAero(rawParams, options = {}) {
     const dFzLapBrk = (CAR_SPECS.mass_kg * (1.4 * G) * CAR_SPECS.cogHeight_m) / WB_m;
     const fzF_lap = Math.max(500, Wf_s + stMidBrake.F_df_front + dFzLapBrk);
     const fzR_lap = Math.max(500, Wr_s + stMidBrake.F_df_rear - dFzLapBrk);
-    const optBiasLap = (fzF_lap / (fzF_lap + fzR_lap)) * 100;
+    const fxF_lap = 2 * pacejkaTireProps(fzF_lap / 2, p.trackSurface).FxMax;
+    const fxR_lap = 2 * pacejkaTireProps(fzR_lap / 2, p.trackSurface).FxMax;
+    const optBiasLap = (fxF_lap / Math.max(100, fxF_lap + fxR_lap)) * 100;
     const biasErrLap = Math.abs(p.brakeBiasFront - optBiasLap);
     const rawBrkEff = clamp(1.0 - Math.max(0, biasErrLap - 2.0) * 0.015, 0.84, 1.0);
     const brkEffLap = p.absEnabled ? Math.max(0.95, rawBrkEff) : rawBrkEff;
     const awdEffLap = clamp(0.86 + 0.14 * (1 - Math.abs(p.awdFrontPct - 36) / 45), 0.84, 1.0);
-    // Penalti tambahan jika K_us di 200 km/j jatuh ke zon oversteer tidak stabil (cth: DRS terbuka di selekoh)
     const kus200 = computeKusAtSpeed(p, 200, 1.0).kusDegPerG;
     const osStabilityPen = kus200 < -0.02 ? clamp(1.0 + kus200 * 0.25, 0.86, 1.0) : 1.0;
+    const aeroFrontFrac = st200.aeroBalanceValid
+      ? clamp(st200.aeroBalanceFrontPct / 100, 0.15, 0.85)
+      : 0.47;
 
     virtualLaps = computeVirtualLapTimes(p, {
       Cd: st200.totalCd,
       Cdf: st200.totalCdf,
-      effLow: mechComplianceEff * lltdPen80,
+      aeroFrontFrac,
+      dFzF: cur.dFzFrontPerG,
+      dFzR: cur.dFzRearPerG,
+      effLow: mechComplianceEff,
       effHigh: balanceEff200 * highSpeedMechEff * osStabilityPen,
       awdEff: awdEffLap,
       brkEff: brkEffLap

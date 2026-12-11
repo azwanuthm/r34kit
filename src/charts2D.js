@@ -1,4 +1,4 @@
-// Penjana Graf SVG Vektor 2D v16 (Profil Cp, Trade-Off, Kus(V) & Bulatan Geseran 4 Tayar Bersih Tanpa Pertindihan)
+// Penjana Graf SVG Vektor 2D v17 (Profil Cp, Trade-Off, Kus(V) & Bulatan Geseran 4 Tayar Bersih Tanpa Pertindihan)
 
 export function renderCpProfileSVG(cpProfile, refCpProfile, isDiffuserStalled) {
   const W = 280, H = 122;
@@ -123,7 +123,7 @@ export function renderTradeoffSVG(curvePts, currentRes, refRes, benchmarks = [])
     <!-- Petunjuk Konteks Litar & Arah Pareto Frontier -->
     <text x="${padL + 3}" y="${padT + 8}" font-size="6.8" font-weight="700" fill="#0EA5E9">↑ Selekoh (Suzuka)</text>
     <text x="${W - padR - 2}" y="${padT + 8}" text-anchor="end" font-size="6.8" font-weight="700" fill="#10B981">↗ Lebih Cekap</text>
-    <text x="${W - padR - 2}" y="${H - padB - 4}" text-anchor="end" font-size="6.8" font-weight="700" fill="#64748B">Lurus (Monza) →</text>
+    <text x="${W - padR - 2}" y="${H - padB - 4}" text-anchor="end" font-size="6.8" font-weight="700" fill="#64748B">Lurus (Fuji) →</text>
 
     <!-- 3 Rujukan Pratetap Industri -->
     ${benchMarksSVG}
@@ -158,7 +158,7 @@ export function renderTradeoffSVG(curvePts, currentRes, refRes, benchmarks = [])
 
 export function renderVirtualLapsHTML(currentLaps, refLaps) {
   if (!currentLaps) return '';
-  const items = [currentLaps.monza, currentLaps.sepang, currentLaps.suzuka];
+  const items = [currentLaps.fuji, currentLaps.sepang, currentLaps.suzuka];
   return items.map((tr) => {
     const isBest = tr.id === currentLaps.bestTrackId;
     let subHtml = `<span class="text-slate-500">${tr.vPeakKmh.toFixed(0)} km/j</span>`;
