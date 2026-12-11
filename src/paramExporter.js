@@ -1,6 +1,6 @@
-// Penjana Laporan Perbandingan & Pembelajaran Kendiri Lengkap (.html), Data (.csv), Parameter (.txt), & Eksport .STL (v19)
+// Penjana Laporan Perbandingan & Pembelajaran Kendiri Lengkap (.html), Data (.csv), Parameter (.txt), & Eksport .STL (v20)
 import { STLExporter } from 'three/examples/jsm/exporters/STLExporter.js';
-import { CAR_SPECS, WING_PROFILES, TRACK_SCENARIOS } from './presets.js';
+import { CAR_SPECS, WING_PROFILES, TRACK_SCENARIOS, DRIVING_STYLES } from './presets.js';
 import { solveCarAero, computeSpeedSweep } from './aeroPhysics.js';
 
 export function downloadBlob(blob, filename) {
@@ -48,7 +48,7 @@ export function exportParamsTXT(res) {
   const sc = TRACK_SCENARIOS[p.activeScenario] || TRACK_SCENARIOS.corner;
   const surfLabel = p.trackSurface === 'wet' ? 'Basah (Wet mu x 0.65)' : p.trackSurface === 'bumpy' ? 'Beralun (Bumpy)' : 'Licin (Smooth)';
   const lines = [
-    '=== STUDIO CAD AERODINAMIK & DINAMIK KERETA GT3 (NISSAN SKYLINE GT-R BNR34) — v19 ===',
+    '=== STUDIO CAD AERODINAMIK & DINAMIK KERETA GT3 (NISSAN SKYLINE GT-R BNR34) — v20 ===',
     `Tarikh                : ${new Date().toLocaleString('ms-MY')}`,
     `Mod Penyelesai Enjin  : ${res.isWindTunnel ? 'Terowong Angin Statik (Tab 1)' : 'Dinamik 5-Bidang Penuh (Tab 2–4)'}`,
     '',
@@ -73,6 +73,7 @@ export function exportParamsTXT(res) {
     `Angin Lintang (Yaw)   : ${p.yawDeg.toFixed(1)} deg`,
     `Auto-DRS Litar        : ${p.lapAutoDrs ? 'ON (Lurus >= 160 km/j)' : 'OFF'}`,
     `Auto-Airbrake Litar   : ${p.lapAutoAirbrake ? 'ON (Zon Brek Sahaja)' : 'OFF'}`,
+    `Gaya Pemanduan Litar  : ${(DRIVING_STYLES[p.drivingStyle] || DRIVING_STYLES.standard).label}`,
     '',
     '[1C. TALAAN CASIS, BREK & AWD (TAB 2)]',
     `Spring Hadapan (k_f)  : ${p.springFrontCorner} N/mm/sudut (${res.fnFrontHz.toFixed(2)} Hz)`,
@@ -107,7 +108,7 @@ export function exportParamsTXT(res) {
         const t = res.virtualLaps[id];
         const pt = t.phaseTimes;
         const sTxt = t.sectors.map((s) => `${s.id} ${s.sec.toFixed(2)}s`).join(' | ');
-        return `${t.shortName.padEnd(6)} (${(t.lengthM / 1000).toFixed(2)} km)      : ${t.formatted} [Pecut ${pt.accelPct.toFixed(0)}% / Selekoh ${pt.cornerPct.toFixed(0)}% / Brek ${pt.brakePct.toFixed(0)}% | ${sTxt} | V_peak ${t.vPeakKmh.toFixed(0)} km/j]`;
+        return `${t.shortName.padEnd(6)} (${(t.lengthM / 1000).toFixed(2)} km)      : ${t.formatted} [Pecut ${pt.accelPct.toFixed(0)}% / Luncur ${pt.coastPct.toFixed(0)}% / Selekoh ${pt.cornerPct.toFixed(0)}% / Brek ${pt.brakePct.toFixed(0)}% | Brek ${(t.brakeEnergyMJ || 0).toFixed(1)} MJ · Enjin ${(t.engineEnergyMJ || 0).toFixed(1)} MJ | ${sTxt} | V_peak ${t.vPeakKmh.toFixed(0)} km/j]`;
       }))
     ] : [])
   ];
@@ -123,7 +124,7 @@ function fmtDeltaPct(newVal, baseVal) {
 }
 
 /**
- * Menjana Laporan Perbandingan & Kejuruteraan 100% Luar Talian (.html) — v19
+ * Menjana Laporan Perbandingan & Kejuruteraan 100% Luar Talian (.html) — v20
  * Susunan Berorientasikan Perbandingan Pantas:
  *   ZON A (Teras Perbandingan): Hero + 8 KPI -> Bhg 1 (Semua 29 Parameter + Skematik) -> Bhg 2 (Keputusan & Diagnostik) -> Bhg 3 (4 Graf) -> Bhg 4 (Verifikasi Berangka)
  *   ZON B (Tambahan & Rujukan): Bhg 5 (Tambahan: What-If & 16-Stesen) -> Bhg 6 (Kamus 16 Istilah) -> Bhg 7 (Pemalar, Matematik & Rujukan) -> Lampiran Do & Don't
@@ -370,7 +371,7 @@ export function exportLearningReportHTML(res) {
     const xM = (s) => padL + (Math.max(0, Math.min(L, s)) / L) * plotW;
     const yM = (v) => padT + ((vMax - Math.max(vMin, Math.min(vMax, v))) / (vMax - vMin)) * plotH;
 
-    const pCols = { accel: '#059669', brake: '#dc2626', corner: '#1d4ed8' };
+    const pCols = { accel: '#059669', coast: '#d97706', brake: '#dc2626', corner: '#1d4ed8' };
     const pts = tr.trace;
     const paths = [];
     let curPh = pts[1].phase;
@@ -420,8 +421,9 @@ export function exportLearningReportHTML(res) {
         <text x="${padL}" y="17" font-size="10.2" font-weight="700" fill="#0f172a">${tagTitle}: ${tr.name} (${(L / 1000).toFixed(2)} km) — Masa: ${tr.formatted}</text>
         <text x="${W - padR}" y="17" text-anchor="end" font-size="9.1" font-weight="700">
           <tspan fill="#059669">━ Pecut (${pt.accelPct.toFixed(0)}%)</tspan>
-          <tspan fill="#dc2626" dx="9">━ Brek (${pt.brakePct.toFixed(0)}%)</tspan>
-          <tspan fill="#1d4ed8" dx="9">━ Selekoh (${pt.cornerPct.toFixed(0)}%)</tspan>
+          ${pt.coastPct > 0.4 ? `<tspan fill="#d97706" dx="8">━ Luncur (${pt.coastPct.toFixed(0)}%)</tspan>` : ''}
+          <tspan fill="#dc2626" dx="8">━ Brek (${pt.brakePct.toFixed(0)}%)</tspan>
+          <tspan fill="#1d4ed8" dx="8">━ Selekoh (${pt.cornerPct.toFixed(0)}%)</tspan>
         </text>
         ${yGrid}
         ${secLines}
@@ -434,7 +436,7 @@ export function exportLearningReportHTML(res) {
         <text x="14" y="${padT + plotH / 2}" text-anchor="middle" font-size="9.4" font-weight="700" fill="#334155" transform="rotate(-90 14 ${padT + plotH / 2})">Halaju (km/j)</text>
       </svg>
       <div class="trace-meta">
-        <span><strong>Fasa:</strong> Pecut ${pt.accelSec.toFixed(1)}s (${pt.accelPct.toFixed(0)}%) · Selekoh ${pt.cornerSec.toFixed(1)}s (${pt.cornerPct.toFixed(0)}%) · Brek ${pt.brakeSec.toFixed(1)}s (${pt.brakePct.toFixed(0)}%)</span>
+        <span><strong>Fasa:</strong> Pecut ${pt.accelSec.toFixed(1)}s${pt.coastSec > 0.1 ? ` · Luncur ${pt.coastSec.toFixed(1)}s` : ''} · Selekoh ${pt.cornerSec.toFixed(1)}s · Brek ${pt.brakeSec.toFixed(1)}s &nbsp;|&nbsp; <strong>Tenaga:</strong> Brek ${(tr.brakeEnergyMJ || 0).toFixed(1)} MJ · Enjin ${(tr.engineEnergyMJ || 0).toFixed(1)} MJ</span>
         <span>${secStrip}</span>
       </div>
     </div>`;
@@ -718,6 +720,7 @@ export function exportLearningReportHTML(res) {
           <tr><td>Kelajuan Ujian / Manuver (V<sub>&infin;</sub>)</td><td>${p.speedKmh} km/j (${res.speedMs.toFixed(2)} m/s)</td></tr>
           <tr><td>Permukaan &amp; Angin Lintang (Yaw)</td><td>${surfLabel} · ${p.yawDeg >= 0 ? '+' : ''}${p.yawDeg.toFixed(1)}°</td></tr>
           <tr><td>Strategi Litar: Auto-DRS / Airbrake</td><td>DRS: ${p.lapAutoDrs ? 'ON (≥160)' : 'OFF'} · Airbrk: ${p.lapAutoAirbrake ? 'ON (Brek)' : 'OFF'}</td></tr>
+          <tr><td>Gaya Pemanduan Litar</td><td>${(DRIVING_STYLES[p.drivingStyle] || DRIVING_STYLES.standard).label}</td></tr>
           <tr><td>Mod Penyelesai Enjin</td><td>${res.isWindTunnel ? 'Terowong Angin Statik' : 'Dinamik 5-Bidang Penuh'}</td></tr>
         </table>
       </div>
@@ -791,15 +794,15 @@ export function exportLearningReportHTML(res) {
     }).join('')}
   </table>
 
-  <h3>2.4 Anggaran Masa Pusingan Trio Litar Asia (Simulasi Jisim-Titik Depan–Belakang)</h3>
+  <h3>2.4 Anggaran Masa Pusingan Trio Litar Asia — Gaya: ${(DRIVING_STYLES[p.drivingStyle] || DRIVING_STYLES.standard).label}</h3>
   ${res.virtualLaps ? `<table>
-    <tr><th>Litar Rujukan FIA</th><th>Panjang / Nisbah Lurus:Selekoh</th><th>Masa Selekoh</th><th>Masa Lurus &amp; Brek</th><th>V<sub>peak</sub> Litar</th><th>Anggaran Masa Pusingan</th></tr>
+    <tr><th>Litar Rujukan FIA</th><th>Panjang (Lurus:Selekoh)</th><th>Pecut / Luncur / Brek / Selekoh</th><th>Kerja Brek &amp; Enjin</th><th>V<sub>peak</sub></th><th>Masa Pusingan</th></tr>
     ${[res.virtualLaps.fuji, res.virtualLaps.sepang, res.virtualLaps.suzuka].map((tr) => `
       <tr class="${tr.id === res.virtualLaps.bestTrackId ? 'row-peak' : ''}">
         <td><strong>${tr.name}</strong>${tr.id === res.virtualLaps.bestTrackId ? ' <span class="tag-peak">Paling Sesuai</span>' : ''}</td>
-        <td>${(tr.lengthM / 1000).toFixed(2)} km (${100 - tr.cornerSharePct}% : ${tr.cornerSharePct}%)</td>
-        <td>${tr.cornerSec.toFixed(2)} s</td>
-        <td>${tr.straightSec.toFixed(2)} s</td>
+        <td>${(tr.lengthM / 1000).toFixed(2)} km (${100 - tr.cornerSharePct}%:${tr.cornerSharePct}%)</td>
+        <td>${tr.phaseTimes.accelSec.toFixed(1)}s / ${tr.phaseTimes.coastSec.toFixed(1)}s / ${tr.phaseTimes.brakeSec.toFixed(1)}s / ${tr.phaseTimes.cornerSec.toFixed(1)}s</td>
+        <td>${(tr.brakeEnergyMJ || 0).toFixed(1)} MJ · ${(tr.engineEnergyMJ || 0).toFixed(1)} MJ</td>
         <td>${tr.vPeakKmh.toFixed(1)} km/j</td>
         <td><strong>${tr.formatted}</strong></td>
       </tr>`).join('')}
@@ -857,8 +860,8 @@ export function exportLearningReportHTML(res) {
   <div class="svg-wrap">${graf4SVG}</div>
   <div class="read-box"><strong>Graf 4 — K<sub>us</sub>(V) pada ${(res.kusAyRef ?? 1.0).toFixed(2)}G:</strong> Garisan di atas 0.0 ialah <em>understeer</em> stabil (+K<sub>us</sub>); lintasan ke zon merah pada <em>V<sub>cross</sub></em> menandakan <em>oversteer</em> aerodinamik.</div>
 
-  <h3 class="page-break">3.2 Surihan Halaju 3-Fasa Trio Litar Asia v(s) — Fuji, Sepang &amp; Suzuka</h3>
-  <p class="bridge">Ketiga-tiga surihan halaju di bawah memulakan plot pada <strong>s = 0 km (keluar selekoh terakhir ke Lurus Utama)</strong> dengan kod warna 3 fasa: <strong>Hijau (Pecut)</strong>, <strong>Merah (Zon Brek Automatik)</strong>, dan <strong>Biru (Selekoh)</strong> bagi memudahkan perbandingan titik brek dan kelajuan puncak antara simulasi.</p>
+  <h3 class="page-break">3.2 Surihan Halaju 4-Fasa Trio Litar Asia v(s) — Fuji, Sepang &amp; Suzuka</h3>
+  <p class="bridge">Ketiga-tiga surihan halaju di bawah memulakan plot pada <strong>s = 0 km (keluar selekoh terakhir ke Lurus Utama)</strong> dengan kod warna 4 fasa: <strong>Hijau (Pecut)</strong>, <strong>Kuning/Amber (Luncur / <em>Lift &amp; Coast</em>)</strong>, <strong>Merah (Zon Brek)</strong>, dan <strong>Biru (Selekoh)</strong> bagi memudahkan perbandingan titik brek dan kelajuan puncak antara simulasi.</p>
   ${trioTracesHTML}
 
   <!-- =========================================================================
@@ -929,7 +932,7 @@ export function exportLearningReportHTML(res) {
        ========================================================================= -->
   <details class="sec-acc">
     <summary><span>6. Kamus Istilah Kejuruteraan Aero &amp; Dinamik 5 Bidang (17 Definisi)</span></summary>
-  <p class="bridge">Rujukan pantas kesemua 17 istilah teknikal yang digunakan dalam enjin fizik kuasi-3D v19 dan paparan telemetri aplikasi.</p>
+  <p class="bridge">Rujukan pantas kesemua 17 istilah teknikal yang digunakan dalam enjin fizik kuasi-3D v20 dan paparan telemetri aplikasi.</p>
   <table>
     <tr><th style="width:27%">Istilah / Simbol</th><th style="width:73%">Definisi Kejuruteraan &amp; Peranan dalam Dinamik Kereta Lumba</th></tr>
     <tr><td><strong>1. Downforce (F<sub>DF</sub>) &amp; C<sub>DF</sub></strong></td><td>Daya aerodinamik ke bawah yang menambah beban menegak tayar (<em>F<sub>z</sub></em>) di selekoh tanpa menambah jisim inersia kenderaan (<em>F<sub>DF</sub> = ½ ρ V² A C<sub>DF</sub></em>).</td></tr>
@@ -957,7 +960,7 @@ export function exportLearningReportHTML(res) {
        BAHAGIAN 7: ANDAIAN PEMALAR, SPESIFIKASI MATEMATIK & RUJUKAN PIAWAI
        ========================================================================= -->
   <details class="sec-acc">
-    <summary><span>7. Andaian Pemalar Fizikal, Spesifikasi Matematik v19 &amp; Rujukan Piawai</span></summary>
+    <summary><span>7. Andaian Pemalar Fizikal, Spesifikasi Matematik v20 &amp; Rujukan Piawai</span></summary>
 
   <h3>7.1 Pemalar Tetap Platform BNR34 GT3 &amp; Sempadan Fizikal</h3>
   <table>
@@ -969,13 +972,13 @@ export function exportLearningReportHTML(res) {
   </table>
 
   <div class="calc-box">
-    <h3>7.2 Spesifikasi Persamaan Teras Enjin Kuasi-3D Berganding v19</h3>
+    <h3>7.2 Spesifikasi Persamaan Teras Enjin Kuasi-3D Berganding v20</h3>
     <ul>
       <li><strong>Aerodinamik Berganding:</strong> <span class="mono">q = ½ρV²</span>; Splitter choking licin <span class="mono">η<sub>choke</sub>(h<sub>f</sub>) = 0.35 + 0.65·σ((h<sub>f</sub>−34)/3.8)</span>; Diffuser 1D Venturi <span class="mono">C<sub>p,ideal</sub> = 1 − (h<sub>in</sub>/h<sub>out</sub>)²</span> dengan sigmoid stall, ground seal &amp; roll seal <span class="mono">η<sub>roll</sub> = 1 − 0.042|φ|<sup>1.25</sup></span>; Rear Wing 16-stesen Hoerner + Gaussian <em>Cabin Wake</em>; Tork seretan <span class="mono">ΔF<sub>drag</sub> = Σ(F<sub>D,i</sub>·z<sub>i</sub>)/L</span>.</li>
       <li><strong>Gelung Aero–Suspensi (7-Iterasi) &amp; LLTD:</strong> <span class="mono">k<sub>ride,gandar</sub> = 2(k<sub>w</sub>k<sub>t</sub>)/(k<sub>w</sub>+k<sub>t</sub>)</span>, <span class="mono">f<sub>n</sub> = (1/2π)√(k<sub>ride</sub>/m<sub>s</sub>)</span>; lelaran ketinggian merangkumi brek &amp; <em>throttle squat</em> (<span class="mono">ΔF<sub>z,long</sub> = −m·a<sub>x</sub>·h<sub>CoG</sub>/L</span>); kekakuan olengan bersiri <span class="mono">K<sub>φ,eff</sub></span> menentukan pemindahan beban sisi dan LLTD.</li>
       <li><strong>Pacejka MF 5.2, K<sub>us</sub>(V), Litar Basah &amp; Motorsport ABS:</strong> <span class="mono">μ<sub>y</sub> = (1.56−0.15·df<sub>z</sub>)·s<sub>μ</sub></span> (<span class="mono">s<sub>μ</sub>=0.65</span> basah), <span class="mono">K<sub>us</sub>(V) = (W<sub>f</sub>/C<sub>α,f</sub> − W<sub>r</sub>/C<sub>α,r</sub>)·180/π</span>; elips geseran <span class="mono">η = √(u<sub>x</sub>² + u<sub>y</sub>²)</span>; Motorsport ABS menghadkan daya brek roda ringan ke 94% baki elips.</li>
       <li><strong>Kinematik Berterusan &amp; Segi Tiga Halaju (2-Lelaran):</strong> <span class="mono">ρ<sub>f,r</sub> = F<sub>y,req</sub> / ΣF<sub>y,avail</sub></span>, <span class="mono">β = |α<sub>r</sub>| − b/R<sub>act</sub></span>, <span class="mono">δ = L/R<sub>act</sub> + max(0, α<sub>f</sub>−α<sub>r</sub>)</span>; Lelaran 2 menyuap <span class="mono">ψ<sub>f</sub> = ψ<sub>0</sub> + β − arctan(ωa/V)</span> dan <span class="mono">ψ<sub>r</sub> = ψ<sub>0</sub> + β + arctan(ωb/V)</span> dengan <em>asymmetric rear yaw unsealing</em>.</li>
-      <li><strong>Simulasi Masa Pusingan Trio Litar Asia (Fuji 4.56 km, Sepang 5.54 km, Suzuka 5.81 km · m = 1,285 kg):</strong> Halaju setiap selekoh diselesaikan melalui 5 lelaran dengan <strong>keupayaan sisi 4-roda Pacejka MF 5.2 (LLTD ARB &amp; agihan aero depan:belakang)</strong>: <span class="mono">a<sub>y,4W</sub> = (0.40·min(F<sub>y,f</sub>/W<sub>f</sub>, F<sub>y,r</sub>/W<sub>r</sub>) + 0.60·ΣF<sub>y</sub>/W)·η<sub>casis</sub>(v)·g</span>. Setiap laluan lurus dibahagi kepada langkah ruang halus <span class="mono">Δs = 5 m</span> bagi integrasi hadapan (<span class="mono">v<sub>fwd</sub></span>, kuasa <span class="mono">P/v</span>, traksi ATTESA &amp; <em>Auto-DRS</em> apabila <span class="mono">v ≥ 160 km/j</span>) dan integrasi undur (<span class="mono">v<sub>bwd</sub></span>, brek/ABS + <em>Auto-Airbrake</em>, terasing daripada togol paradoks Tab 4), menghasilkan surihan halaju 3-fasa <span class="mono">v<sub>k</sub> = min(v<sub>fwd,k</sub>, v<sub>bwd,k</sub>)</span> (<em>Pecut</em>, <em>Brek</em>, <em>Selekoh</em>), masa sektor <span class="mono">S1/S2/S3</span>, lengkung delta masa <span class="mono">Δt(s) = t(s) − t<sub>A</sub>(s)</span>, dan jumlah masa <span class="mono">T = Σ(s<sub>c,i</sub>/v<sub>c,i</sub>) + Σ(Δs / v̄<sub>k</sub>)</span>.</li>
+      <li><strong>Simulasi Masa Pusingan Trio Litar Asia (Fuji 4.56 km, Sepang 5.54 km, Suzuka 5.81 km · m = 1,285 kg):</strong> Halaju setiap selekoh diselesaikan melalui 5 lelaran dengan <strong>keupayaan sisi 4-roda Pacejka MF 5.2 (LLTD ARB &amp; agihan aero depan:belakang)</strong>: <span class="mono">a<sub>y,4W</sub> = (0.40·min(F<sub>y,f</sub>/W<sub>f</sub>, F<sub>y,r</sub>/W<sub>r</sub>) + 0.60·ΣF<sub>y</sub>/W)·η<sub>casis</sub>(v)·g</span>. Setiap laluan lurus dibahagi kepada langkah ruang halus <span class="mono">Δs = 5 m</span> bagi integrasi hadapan (<span class="mono">v<sub>fwd</sub></span>, kuasa <span class="mono">P/v</span>, traksi ATTESA &amp; <em>Auto-DRS</em> apabila <span class="mono">v ≥ 160 km/j</span>) dan integrasi undur (<span class="mono">v<sub>bwd</sub></span>, brek/ABS + <em>Auto-Airbrake</em>, terasing daripada togol paradoks Tab 4), menghasilkan surihan halaju 4-fasa <span class="mono">v<sub>k</sub> = min(v<sub>fwd/coast,k</sub>, v<sub>bwd,k</sub>)</span> (<em>Pecut</em>, <em>Luncur</em>, <em>Brek</em>, <em>Selekoh</em>) bagi 4 profil gaya pemanduan (<em>Piawai</em>, <em>U-Line</em>, <em>V-Line</em>, <em>Endurance</em>), profil <span class="mono">a<sub>x</sub>(s)</span>, kerja haba brek <span class="mono">E<sub>brek</sub> (MJ)</span>, tenaga enjin <span class="mono">E<sub>enjin</sub> (MJ)</span>, masa sektor <span class="mono">S1/S2/S3</span>, lengkung delta masa <span class="mono">Δt(s) = t(s) − t<sub>A</sub>(s)</span>, dan jumlah masa <span class="mono">T = Σ(s<sub>c,i</sub>/v<sub>c,i</sub>) + Σ(Δs / v̄<sub>k</sub>)</span>.</li>
     </ul>
   </div>
 

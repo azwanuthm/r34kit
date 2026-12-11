@@ -1,4 +1,4 @@
-// Spesifikasi Calibrated Nissan Skyline GT-R (BNR34) GT3, 4 Pratetap Industri & 6 Senario Paradoks (v19)
+// Spesifikasi Calibrated Nissan Skyline GT-R (BNR34) GT3, 4 Pratetap Industri & 6 Senario Paradoks (v20)
 
 export const CAR_SPECS = {
   name: 'Nissan Skyline GT-R (BNR34) — Gaya GT3',
@@ -47,6 +47,7 @@ export const CAR_SPECS = {
   defaultAbsEnabled: false,
   defaultLapAutoDrs: false,
   defaultLapAutoAirbrake: false,
+  defaultDrivingStyle: 'standard',
   // Pecahan seretan badan asas (Jumlah baseCd = 0.270)
   baseCdForm: 0.175,
   baseCdFriction: 0.055,
@@ -129,6 +130,7 @@ export const PRESETS = {
       absEnabled: false,
       lapAutoDrs: false,
       lapAutoAirbrake: false,
+      drivingStyle: 'standard',
       trackSurface: 'bumpy'
     }
   },
@@ -169,6 +171,7 @@ export const PRESETS = {
       absEnabled: false,
       lapAutoDrs: false,
       lapAutoAirbrake: false,
+      drivingStyle: 'standard',
       trackSurface: 'smooth'
     }
   },
@@ -209,6 +212,7 @@ export const PRESETS = {
       absEnabled: false,
       lapAutoDrs: false,
       lapAutoAirbrake: false,
+      drivingStyle: 'standard',
       trackSurface: 'smooth'
     }
   },
@@ -249,6 +253,7 @@ export const PRESETS = {
       absEnabled: false,
       lapAutoDrs: false,
       lapAutoAirbrake: false,
+      drivingStyle: 'standard',
       trackSurface: 'bumpy'
     }
   }
@@ -332,5 +337,36 @@ export const TRACK_SCENARIOS = {
     throttlePct: 0,
     drsActive: false,
     airbrakeActive: true
+  }
+};
+
+export const DRIVING_STYLES = {
+  standard: {
+    id: 'standard',
+    label: 'Piawai GT3',
+    sub: 'Rujukan Neutral',
+    shortTag: 'Piawai GT3',
+    desc: 'Garis asas robot yang konsisten (100% had tayar & brek neutral) — rujukan paling bersih untuk menilai perubahan perkakasan kereta.'
+  },
+  smooth: {
+    id: 'smooth',
+    label: 'Mengalir (U-Line)',
+    sub: 'Halus · Suzuka/Basah',
+    shortTag: 'Mengalir (U-Line)',
+    desc: 'Membrek sedikit awal & lembut tetapi melukis laluan luas pada selekoh laju. Menyerlah di Suzuka, litar Basah, dan lebih selamat tanpa ABS.'
+  },
+  aggressive: {
+    id: 'aggressive',
+    label: 'Brek Lewat (V-Line)',
+    sub: 'Agresif · Sepang/Fuji',
+    shortTag: 'Brek Lewat (V-Line)',
+    desc: 'Brek selewat mungkin dan memotong hairpin tajam untuk pecutan awal. Menang di Sepang & Fuji dengan ABS/bias tepat, tetapi dihukum jika tayar terkunci.'
+  },
+  endurance: {
+    id: 'endurance',
+    label: 'Endurance (Coast)',
+    sub: 'Lift & Coast · Jimat',
+    shortTag: 'Endurance (Coast)',
+    desc: 'Melepaskan gas awal sebelum zon brek (fasa kuning Luncur) dan menjaga tayar — menjimatkan 17%–25% beban haba brek serta 12%–17% tenaga enjin.'
   }
 };

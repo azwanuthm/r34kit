@@ -1,9 +1,9 @@
 {
   "name": "studio-cad-aero-kereta-gt3",
-  "version": "1.19.0",
+  "version": "1.20.0",
   "private": true,
   "type": "module",
-  "description": "Studio CAD 3D & Makmal Maya Aerodinamik-Dinamik BNR34 GT3 \u2014 Aliran 4-Tab Baharu (Kit \u00b7 Casis \u00b7 Litar \u00b7 Dinamik), Auto-DRS/Airbrake Litar & Menu Eksport Bar Atas",
+  "description": "Studio CAD 3D & Makmal Maya Aerodinamik-Dinamik BNR34 GT3 \u2014 4 Profil Gaya Pemanduan (U-Line, V-Line, Lift & Coast), Mod Telemetri Layar Lebar & Analisis Tenaga Brek/Enjin",
   "scripts": {
     "dev": "vite",
     "build": "vite build",

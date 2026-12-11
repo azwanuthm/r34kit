@@ -1,13 +1,16 @@
 # Studio CAD Aerodinamik & Dinamik Kereta GT3 (Nissan Skyline GT-R BNR34)
 
-Makmal maya interaktif 4-tab berasaskan pelayar web untuk proses Pengajaran & Pembelajaran (P&P) kejuruteraan automotif—membina gerak hati jurutera mengikut aliran kerja perlumbaan sebenar: **Bina Kit → Tala Casis → Uji di Litar → Bedah Manuver 3D**.
+Makmal maya interaktif 4-tab berasaskan pelayar web untuk proses Pengajaran & Pembelajaran (P&P) kejuruteraan automotif—menggabungkan CAD 3D parametrik, dinamik 5-bidang *in tandem*, simulasi Trio Litar Asia, profil gaya pemanduan, dan paparan telemetri dinding pit layar lebar.
 
-## Aliran Kerja 4-Tab Baharu (v19)
-1. **Tab 1 — Kit (CAD Parametrik BNR34 + Terowong Angin):** Reka bentuk *Front Splitter*, *Canards*, *Rear Diffuser*, *Rear Wing* (16-stesen), *DRS/Airbrake* manual, serta pelaras kelajuan ujian $V_\infty$ dan legenda warna komponen.
-2. **Tab 2 — Casis (Suspensi, ARB, Brek & ATTESA AWD):** Talaan mekanikal (*Wheel Rate* & Frekuensi $f_n$, *ARB* & *LLTD* dengan pratonton olengan 3D, *Brake Bias*, **Motorsport ABS (ON/OFF)**, dan **ATTESA E-TS AWD**).
-3. **Tab 3 — Litar (Trio Asia, Cuaca & Strategi Aktif Aero):** Pusat simulasi pusingan bagi **Fuji Speedway (4.56 km)**, **Sepang (5.54 km)**, dan **Suzuka (5.81 km)**—memuatkan kawalan **Permukaan/Cuaca (`Licin / Beralun / Basah`)**, **Angin Lintang (*Crosswind*)**, strategi **`Auto-DRS` (Lurus $\ge 160\text{ km/j}$)** & **`Auto-Airbrake` (Zon Brek)** yang terasing daripada ujian paradoks Tab 4, serta **Kad Nasihat Jurutera Litar**.
-4. **Tab 4 — Dinamik (6 Senario Paradoks + Ghost Car):** Bedah manuver 3D dengan *Segi Tiga Halaju* ($\psi_f/\psi_r$), *Venturi Unsealing*, *Throttle Squat*, hologram *Ghost Car*, dan Cabaran Mini.
-5. **Bar Terapung Atas (`Laporan .HTML` & `Eksport ▾`):** Semua eksport **`.STEP` Multi-Body**, **`.STEP` CFD**, **`.STL`**, **`.CSV`**, **`.TXT`**, dan **Laporan Perbandingan `.HTML`** boleh dicapai terus dari mana-mana tab.
+## Pembaharuan Terkini (v20)
+* **4 Profil Gaya Pemanduan Interaktif (Tab `3. Litar`):**
+  * **Piawai GT3 (`standard`):** Rujukan garis asas neutral tanpa ubah suai untuk perbandingan perkakasan tulen.
+  * **Mengalir / *U-Line* (`smooth`):** Membrek lebih lembut tetapi melukis lengkung luas pada selekoh laju—menyerlah di **Suzuka** dan litar **Basah**, serta memaafkan apabila `ABS: OFF`.
+  * **Brek Lewat / *V-Line* (`aggressive`):** Membrek selewat mungkin dan memotong *hairpin* tajam untuk traksi keluar awal—menang di **Sepang & Fuji** apabila `ABS: ON`/bias tepat, tetapi dihukum apabila `ABS: OFF` dengan imbangan brek tidak sepadan.
+  * **Endurance / *Lift & Coast* (`endurance`):** Melepaskan pendikit sebelum zon brek pada laluan lurus panjang, memunculkan **Fasa ke-4 berwarna Kuning/Amber (`Luncur / Coast`)** dan menurunkan **Kerja Haba Brek (`MJ`) sehingga 17%–25%** serta **Tenaga Enjin (`MJ`) sehingga 12%–17%**.
+* **Mod `⤢ Telemetri Penuh` (Paparan Layar Lebar Tengah):**
+  * Membesarkan graf **Surihan Halaju 4-Fasa $v(s)$** dan **Delta Masa $\Delta t(s)$ / Pecutan Membujur $a_x(s)$** ke paparan layar lebar sambil mengekalkan **panel kawalan kiri terbuka secara langsung** untuk eksperimen kuliah dan perbandingan `Kunci (A)`.
+  * Dilengkapi 4 kad ringkasan telemetri: **Masa & $V_{\text{peak}}$**, **Sektor `S1 / S2 / S3`**, **Pecahan 4 Fasa**, serta **Beban Haba Brek & Tenaga Enjin (`MJ`)**.
 
 ## Menjalankan Secara Tempatan
 ```bash

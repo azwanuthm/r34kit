@@ -339,7 +339,10 @@
       <div id="tab-circuit" class="hidden space-y-4">
         <!-- 1. Pemilih Trio Litar Asia -->
         <div>
-          <div class="text-[11px] font-bold text-slate-700 uppercase tracking-wide mb-2">1. Trio Litar Asia (FIA GT3)</div>
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-[11px] font-bold text-slate-700 uppercase tracking-wide">1. Trio Litar Asia (FIA GT3)</span>
+            <button id="btn-expand-telemetry-left" type="button" class="px-2 py-0.5 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-[10px] font-bold shadow-sm transition">⤢ Telemetri Penuh</button>
+          </div>
           <div id="circuit-card-grid" class="grid grid-cols-3 gap-1.5"></div>
           <div id="circuit-profile-desc" class="mt-2 p-2.5 rounded-xl bg-blue-50/75 border border-blue-100 text-[11px] text-slate-700 leading-relaxed"></div>
         </div>
@@ -383,7 +386,17 @@
           </p>
         </div>
 
-        <!-- 4. Nasihat Jurutera Litar -->
+        <!-- 4. Profil Gaya Pemanduan (Interaktif dengan Fizik Kereta) -->
+        <div class="space-y-2 pt-2 border-t border-slate-100">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-bold text-slate-700 uppercase tracking-wide">4. Gaya Pemanduan (P&amp;P)</span>
+            <span class="text-[9.5px] font-semibold text-indigo-700 bg-indigo-50 px-1.5 py-0.5 rounded-full border border-indigo-200">4 Profil</span>
+          </div>
+          <div id="driving-style-grid" class="grid grid-cols-2 gap-1.5"></div>
+          <div id="driving-style-desc" class="p-2 rounded-xl bg-slate-50 border border-slate-200 text-[10.5px] text-slate-600 leading-snug"></div>
+        </div>
+
+        <!-- 5. Nasihat Jurutera Litar -->
         <div id="circuit-advice-box" class="p-3 rounded-xl bg-slate-900 text-slate-100 text-[11px] leading-relaxed space-y-1.5"></div>
       </div>
 
@@ -474,7 +487,10 @@
           <span class="text-sky-300 font-bold">--</span>
         </div>
         <div>
-          <div class="text-[10px] font-semibold text-slate-500 mb-0.5">1. Surihan Halaju 3-Fasa v(s) (km/j vs Jarak)</div>
+          <div class="flex items-center justify-between mb-0.5">
+            <span class="text-[10px] font-semibold text-slate-500">1. Surihan Halaju 4-Fasa v(s)</span>
+            <button id="btn-expand-telemetry" type="button" class="px-1.5 py-0.5 rounded-md bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-[9.5px] font-bold transition" title="Besarkan telemetri ke ruang tengah utama">⤢ Besarkan</button>
+          </div>
           <div id="chart-lap-speed" class="bg-slate-50/80 rounded-xl border border-slate-100 p-1"></div>
         </div>
         <div>
@@ -554,6 +570,54 @@
       </div>
     </div>
   </aside>
+
+
+  <!-- PAPARAN TELEMETRI LAYAR LEBAR TENGAH (PANEL KIRI 345px KEKAL TERBUKA & AKTIF!) -->
+  <section id="telemetry-modal" class="hidden fixed top-3 left-[368px] right-3 bottom-3 z-40 flex flex-col bg-white/97 backdrop-blur-md rounded-2xl border border-slate-300/90 shadow-2xl overflow-hidden">
+    <!-- Bar Pengepala Telemetri -->
+    <div class="px-4 py-2.5 bg-slate-900 text-white flex items-center justify-between gap-2 flex-wrap shrink-0">
+      <div class="flex items-center gap-2.5 flex-wrap">
+        <span class="text-[11px] font-bold tracking-wider uppercase text-sky-400">TELEMETRI DINDING PIT</span>
+        <div class="flex items-center gap-1 bg-slate-800 p-0.5 rounded-lg text-[11px] font-bold">
+          <button type="button" data-fulltrack="fuji" class="full-track-btn px-2.5 py-1 rounded-md bg-blue-600 text-white transition">Fuji (4.56 km)</button>
+          <button type="button" data-fulltrack="sepang" class="full-track-btn px-2.5 py-1 rounded-md text-slate-300 hover:text-white transition">Sepang (5.54 km)</button>
+          <button type="button" data-fulltrack="suzuka" class="full-track-btn px-2.5 py-1 rounded-md text-slate-300 hover:text-white transition">Suzuka (5.81 km)</button>
+        </div>
+        <span id="full-style-badge" class="px-2 py-0.5 rounded-full bg-indigo-500/25 border border-indigo-400/40 text-indigo-200 text-[10.5px] font-semibold">Gaya: Piawai GT3</span>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <button id="btn-lock-ref-full" type="button" class="px-2.5 py-1 rounded-lg bg-purple-600 hover:bg-purple-700 text-white text-[11px] font-semibold transition">Kunci (A)</button>
+        <button id="btn-report-full" type="button" class="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-[11px] font-semibold transition">Laporan .HTML</button>
+        <button id="btn-close-telemetry" type="button" class="px-3 py-1 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-[11px] font-bold transition">✕ Kembali ke 3D</button>
+      </div>
+    </div>
+
+    <!-- Bar Bacaan Kursor Telemetri Segerak -->
+    <div id="full-trace-readout" class="px-4 py-1.5 bg-slate-800 text-slate-100 font-mono text-[11.5px] flex items-center justify-between gap-2 border-b border-slate-700 shrink-0">
+      <span>Gerakkan tetikus merentasi graf di bawah untuk bacaan telemetri titik demi titik (Panel kiri kekal aktif untuk talaan langsung!)</span>
+      <span class="text-sky-300 font-bold">--</span>
+    </div>
+
+    <!-- Kandungan Graf Layar Lebar + 4 Kad Ringkasan -->
+    <div class="flex-1 overflow-y-auto studio-scroll p-3.5 space-y-2.5">
+      <div class="bg-white rounded-xl border border-slate-200 p-2 shadow-sm">
+        <div id="full-chart-speed"></div>
+      </div>
+
+      <div class="bg-white rounded-xl border border-slate-200 p-2 shadow-sm">
+        <div class="flex items-center justify-between px-1 mb-1">
+          <span id="full-bottom-title" class="text-[11px] font-bold text-slate-600">2. Analisis Fasa &amp; Perbandingan Bawah</span>
+          <div class="flex items-center gap-1 text-[10.5px] font-bold bg-slate-100 p-0.5 rounded-lg">
+            <button type="button" data-botmode="delta" class="bot-mode-btn px-2 py-0.5 rounded-md text-slate-600 transition">&Delta;t(s) Delta F1</button>
+            <button type="button" data-botmode="ax" class="bot-mode-btn px-2 py-0.5 rounded-md bg-white text-blue-600 shadow-sm transition">a<sub>x</sub>(s) Daya-G Brek/Pecut</button>
+          </div>
+        </div>
+        <div id="full-chart-bottom"></div>
+      </div>
+
+      <div id="full-telemetry-cards" class="grid grid-cols-4 gap-2.5"></div>
+    </div>
+  </section>
 
   <!-- MODAL PANDUAN 5 BIDANG -->
   <div id="modal-guide" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">

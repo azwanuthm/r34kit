@@ -1,5 +1,5 @@
 import './style.css';
-import { PRESETS, TRACK_SCENARIOS } from './presets.js';
+import { PRESETS, TRACK_SCENARIOS, DRIVING_STYLES } from './presets.js';
 import { solveCarAero, computeTradeoffCurve, getTradeoffBenchmarks, enforceConstraints, interpTraceAtS } from './aeroPhysics.js';
 import { StudioViewer3D } from './viewer3D.js';
 import {
@@ -8,6 +8,9 @@ import {
   renderVirtualLapsHTML,
   renderCircuitSpeedTraceSVG,
   renderCircuitDeltaOrPhaseHTML,
+  renderFullTelemetrySpeedSVG,
+  renderFullTelemetryBottomSVG,
+  renderFullTelemetrySummaryHTML,
   renderKusCurveSVG,
   renderFrictionCirclesSVG
 } from './charts2D.js';
@@ -24,6 +27,8 @@ let activePresetId = 'gt3_sepang';
 let activeTab = 'kit'; // 'kit' | 'chassis' | 'circuit' | 'dynamic'
 let activeChartTab = 'aero'; // 'aero' | 'dyn' | 'lap'
 let activeTrackId = 'fuji'; // 'fuji' | 'sepang' | 'suzuka'
+let telemetryExpanded = false;
+let fullBottomMode = 'auto'; // 'auto' | 'delta' | 'ax'
 let refResult = null;
 
 let vizOptions = {
@@ -62,6 +67,181 @@ function updateTrackPills() {
     b.className = `track-pill-btn py-1 rounded-lg border transition ${
       on ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
     }`;
+  });
+  document.querySelectorAll('.full-track-btn').forEach((b) => {
+    const on = b.dataset.fulltrack === activeTrackId;
+    b.className = `full-track-btn px-2.5 py-1 rounded-md transition ${
+      on ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-300 hover:text-white'
+    }`;
+  });
+}
+
+function syncLockRefButtons() {
+  const locked = Boolean(refResult);
+  const btnRight = document.getElementById('btn-lock-ref');
+  const btnFull = document.getElementById('btn-lock-ref-full');
+  if (btnRight) {
+    btnRight.textContent = locked ? 'Padam (A) ✕' : 'Kunci (A)';
+    btnRight.className = locked
+      ? 'px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-[10px] font-semibold transition shrink-0'
+      : 'px-2 py-1 rounded-lg bg-purple-600 hover:bg-purple-700 text-white text-[10px] font-semibold transition shrink-0';
+  }
+  if (btnFull) {
+    btnFull.textContent = locked ? 'Padam Rujukan (A) ✕' : 'Kunci Rujukan (A)';
+    btnFull.className = locked
+      ? 'px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-semibold transition'
+      : 'px-2.5 py-1 rounded-lg bg-purple-600 hover:bg-purple-700 text-white text-[11px] font-semibold transition';
+  }
+}
+
+function setTelemetryExpanded(open) {
+  telemetryExpanded = Boolean(open);
+  const modalEl = document.getElementById('telemetry-modal');
+  if (modalEl) modalEl.classList.toggle('hidden', !telemetryExpanded);
+  if (telemetryExpanded) {
+    updateTrackPills();
+    updateAll();
+  }
+}
+
+function renderDrivingStyleButtons() {
+  const grid = document.getElementById('driving-style-grid');
+  const descEl = document.getElementById('driving-style-desc');
+  if (!grid) return;
+  grid.innerHTML = '';
+  Object.values(DRIVING_STYLES).forEach((st) => {
+    const on = state.drivingStyle === st.id;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `px-2 py-1.5 rounded-xl text-left border transition ${
+      on
+        ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
+        : 'bg-white text-slate-800 border-slate-200 hover:border-indigo-400 hover:bg-indigo-50/40'
+    }`;
+    btn.innerHTML = `<div class="text-[10.8px] font-bold leading-tight">${st.label}</div>
+      <div class="text-[9px] ${on ? 'text-indigo-100' : 'text-slate-500'} mt-0.5">${st.sub}</div>`;
+    btn.onclick = () => {
+      activePresetId = 'custom';
+      state.drivingStyle = st.id;
+      renderPresetButtons();
+      renderDrivingStyleButtons();
+      updateAll();
+    };
+    grid.appendChild(btn);
+  });
+  const curSt = DRIVING_STYLES[state.drivingStyle] || DRIVING_STYLES.standard;
+  if (descEl) {
+    descEl.innerHTML = `<strong>${curSt.label}:</strong> ${curSt.desc}`;
+  }
+}
+
+function attachFullTelemetryHover(curTrack, refTrack) {
+  const spdWrap = document.getElementById('full-chart-speed');
+  const botWrap = document.getElementById('full-chart-bottom');
+  const readoutEl = document.getElementById('full-trace-readout');
+  if (!spdWrap || !readoutEl || !curTrack) return;
+
+  const spdSvg = spdWrap.querySelector('.full-speed-svg');
+  const botSvg = botWrap ? botWrap.querySelector('.full-bottom-svg') : null;
+  if (!spdSvg) return;
+
+  const defaultHTML = () => {
+    if (refTrack) {
+      const dt = curTrack.totalSec - refTrack.totalSec;
+      const cls = dt <= -0.015 ? 'text-emerald-300' : dt >= 0.015 ? 'text-rose-300' : 'text-slate-300';
+      return `<span>${curTrack.name} · Gaya: ${curTrack.drivingStyleLabel} · Hover graf untuk kursor telemetri segerak</span><span class="${cls} font-bold">${curTrack.formatted} (${dt >= 0 ? '+' : ''}${dt.toFixed(2)}s vs A)</span>`;
+    }
+    return `<span>${curTrack.name} · Gaya: ${curTrack.drivingStyleLabel} · Panel kiri kekal aktif untuk talaan langsung!</span><span class="text-sky-300 font-bold">${curTrack.formatted} · V_peak ${curTrack.vPeakKmh.toFixed(1)} km/j</span>`;
+  };
+  readoutEl.innerHTML = defaultHTML();
+
+  const W = parseFloat(spdSvg.dataset.w) || 900;
+  const H_S = parseFloat(spdSvg.dataset.h) || 232;
+  const padL = parseFloat(spdSvg.dataset.padl);
+  const padR = parseFloat(spdSvg.dataset.padr);
+  const padT = parseFloat(spdSvg.dataset.padt);
+  const padB = parseFloat(spdSvg.dataset.padb);
+  const L = parseFloat(spdSvg.dataset.len);
+  const vMin = parseFloat(spdSvg.dataset.vmin);
+  const vMax = parseFloat(spdSvg.dataset.vmax);
+  const plotW = W - padL - padR;
+  const plotHS = H_S - padT - padB;
+
+  const xhairS = spdSvg.querySelector('.full-xhair');
+  const xdotS = spdSvg.querySelector('.full-xdot');
+  const xdotRef = spdSvg.querySelector('.full-xdot-ref');
+
+  const xhairB = botSvg ? botSvg.querySelector('.full-xhair') : null;
+  const xdotB = botSvg ? botSvg.querySelector('.full-xdot-bot') : null;
+  const botMode = botSvg ? botSvg.dataset.mode : 'ax';
+  const H_B = botSvg ? parseFloat(botSvg.dataset.h) : 162;
+  const padTB = botSvg ? parseFloat(botSvg.dataset.padt) : 24;
+  const padBB = botSvg ? parseFloat(botSvg.dataset.padb) : 22;
+  const plotHB = H_B - padTB - padBB;
+
+  const handleMove = (svgEl, evt) => {
+    const rect = svgEl.getBoundingClientRect();
+    if (rect.width <= 0) return;
+    const svgX = ((evt.clientX - rect.left) / rect.width) * W;
+    const frac = Math.max(0, Math.min(1, (svgX - padL) / plotW));
+    const s = frac * L;
+    const xPos = padL + frac * plotW;
+
+    const cPt = interpTraceAtS(curTrack.trace, s);
+    const yS = padT + ((vMax - Math.max(vMin, Math.min(vMax, cPt.vKmh))) / (vMax - vMin)) * plotHS;
+
+    if (xhairS) { xhairS.setAttribute('x1', xPos.toFixed(1)); xhairS.setAttribute('x2', xPos.toFixed(1)); xhairS.setAttribute('opacity', '0.85'); }
+    if (xdotS) { xdotS.setAttribute('cx', xPos.toFixed(1)); xdotS.setAttribute('cy', yS.toFixed(1)); xdotS.setAttribute('opacity', '1'); }
+
+    let rPt = null;
+    if (refTrack && refTrack.trace) {
+      rPt = interpTraceAtS(refTrack.trace, s);
+      const yRef = padT + ((vMax - Math.max(vMin, Math.min(vMax, rPt.vKmh))) / (vMax - vMin)) * plotHS;
+      if (xdotRef) { xdotRef.setAttribute('cx', xPos.toFixed(1)); xdotRef.setAttribute('cy', yRef.toFixed(1)); xdotRef.setAttribute('opacity', '1'); }
+    }
+
+    if (xhairB && xdotB) {
+      xhairB.setAttribute('x1', xPos.toFixed(1)); xhairB.setAttribute('x2', xPos.toFixed(1)); xhairB.setAttribute('opacity', '0.85');
+      let yB = padTB + plotHB / 2;
+      if (botMode === 'delta' && rPt) {
+        const dtLim = parseFloat(botSvg.dataset.dtlim) || 1;
+        const dt = cPt.t - rPt.t;
+        yB = padTB + ((dtLim - Math.max(-dtLim, Math.min(dtLim, dt))) / (2 * dtLim)) * plotHB;
+      } else {
+        const gMin = parseFloat(botSvg.dataset.gmin) || -2.4;
+        const gMax = parseFloat(botSvg.dataset.gmax) || 1.2;
+        const ax = cPt.axG || 0;
+        yB = padTB + ((gMax - Math.max(gMin, Math.min(gMax, ax))) / (gMax - gMin)) * plotHB;
+      }
+      xdotB.setAttribute('cx', xPos.toFixed(1)); xdotB.setAttribute('cy', yB.toFixed(1)); xdotB.setAttribute('opacity', '1');
+    }
+
+    const phaseTxt = cPt.phase === 'brake' ? 'BREK' : cPt.phase === 'coast' ? 'LUNCUR' : cPt.phase === 'corner' ? 'SELEKOH' : 'PECUT';
+    const axTxt = `${(cPt.axG || 0) >= 0 ? '+' : ''}${(cPt.axG || 0).toFixed(2)}G`;
+    let rightTxt = `${cPt.vKmh.toFixed(1)} km/j · a_x ${axTxt}`;
+    let rightCls = cPt.phase === 'brake' ? 'text-rose-300' : cPt.phase === 'coast' ? 'text-amber-300' : cPt.phase === 'corner' ? 'text-sky-300' : 'text-emerald-300';
+
+    if (rPt) {
+      const dt = cPt.t - rPt.t;
+      rightTxt = `${cPt.vKmh.toFixed(1)} vs ${rPt.vKmh.toFixed(1)} km/j · a_x ${axTxt} · Δt ${dt >= 0 ? '+' : ''}${dt.toFixed(2)}s`;
+      rightCls = dt <= -0.01 ? 'text-emerald-300' : dt >= 0.01 ? 'text-rose-300' : 'text-slate-200';
+    }
+
+    readoutEl.innerHTML = `<span class="truncate">${(s / 1000).toFixed(2)} km · [${phaseTxt}] ${cPt.label}</span><span class="${rightCls} font-bold shrink-0">${rightTxt}</span>`;
+  };
+
+  const handleLeave = () => {
+    if (xhairS) xhairS.setAttribute('opacity', '0');
+    if (xdotS) xdotS.setAttribute('opacity', '0');
+    if (xdotRef) xdotRef.setAttribute('opacity', '0');
+    if (xhairB) xhairB.setAttribute('opacity', '0');
+    if (xdotB) xdotB.setAttribute('opacity', '0');
+    readoutEl.innerHTML = defaultHTML();
+  };
+
+  [spdSvg, botSvg].filter(Boolean).forEach((svgEl) => {
+    svgEl.onpointermove = (e) => handleMove(svgEl, e);
+    svgEl.onpointerleave = handleLeave;
   });
 }
 
@@ -174,6 +354,7 @@ function renderPresetButtons() {
       syncInputsFromState();
       renderPresetButtons();
       renderScenarioButtons();
+      renderDrivingStyleButtons();
       updateAll();
     };
     presetGrid.appendChild(btn);
@@ -614,6 +795,42 @@ function updateAll() {
         </div>
         <p class="text-[11px] text-slate-200 leading-relaxed pt-0.5">${curTr.advice}</p>`;
     }
+
+    // Kemas kini Paparan Telemetri Layar Lebar jika sedang dibuka
+    if (telemetryExpanded) {
+      const fSpdEl = document.getElementById('full-chart-speed');
+      const fBotEl = document.getElementById('full-chart-bottom');
+      const fCardEl = document.getElementById('full-telemetry-cards');
+      const fStyleEl = document.getElementById('full-style-badge');
+      const fBotTitle = document.getElementById('full-bottom-title');
+
+      if (fStyleEl) fStyleEl.textContent = `Gaya: ${curTr.drivingStyleLabel}`;
+      if (fSpdEl) fSpdEl.innerHTML = renderFullTelemetrySpeedSVG(curTr, refTr);
+
+      const effectiveBotMode = (fullBottomMode === 'delta' && refTr)
+        ? 'delta'
+        : (fullBottomMode === 'auto' && refTr)
+        ? 'delta'
+        : 'ax';
+
+      document.querySelectorAll('.bot-mode-btn').forEach((b) => {
+        const isDeltaBtn = b.dataset.botmode === 'delta';
+        b.disabled = isDeltaBtn && !refTr;
+        b.style.opacity = (isDeltaBtn && !refTr) ? '0.45' : '1';
+        const active = b.dataset.botmode === effectiveBotMode;
+        b.className = `bot-mode-btn px-2 py-0.5 rounded-md transition ${
+          active ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-600 hover:text-slate-900'
+        }`;
+      });
+      if (fBotTitle) {
+        fBotTitle.innerHTML = effectiveBotMode === 'delta'
+          ? '2. Lengkung Delta Masa Terkumpul &Delta;t(s) Gaya F1 (Semasa vs Rujukan A)'
+          : '2. Profil Pecutan &amp; Nyahpecutan Membujur a<sub>x</sub>(s) (+G Pecut / −G Brek &amp; Luncur)';
+      }
+      if (fBotEl) fBotEl.innerHTML = renderFullTelemetryBottomSVG(curTr, refTr, effectiveBotMode);
+      if (fCardEl) fCardEl.innerHTML = renderFullTelemetrySummaryHTML(curTr, refTr);
+      attachFullTelemetryHover(curTr, refTr);
+    }
   }
   document.getElementById('chart-kus').innerHTML = renderKusCurveSVG(
     res.kusCurve,
@@ -823,19 +1040,42 @@ document.getElementById('btn-airbrake').onclick = () => {
   updateAll();
 };
 
-const btnLockRef = document.getElementById('btn-lock-ref');
-btnLockRef.onclick = () => {
-  if (refResult) {
-    refResult = null;
-    btnLockRef.textContent = 'Kunci (A)';
-    btnLockRef.className = 'px-2 py-1 rounded-lg bg-purple-600 hover:bg-purple-700 text-white text-[10px] font-semibold transition shrink-0';
-  } else {
-    refResult = lastResult;
-    btnLockRef.textContent = 'Padam (A) ✕';
-    btnLockRef.className = 'px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-[10px] font-semibold transition shrink-0';
-  }
+function toggleLockRef() {
+  refResult = refResult ? null : lastResult;
+  if (refResult) fullBottomMode = 'auto';
+  syncLockRefButtons();
   updateAll();
-};
+}
+
+document.getElementById('btn-lock-ref').onclick = toggleLockRef;
+document.getElementById('btn-lock-ref-full').onclick = toggleLockRef;
+document.getElementById('btn-report-full').onclick = () => exportLearningReportHTML(lastResult);
+
+document.getElementById('btn-expand-telemetry').onclick = () => setTelemetryExpanded(true);
+document.getElementById('btn-expand-telemetry-left').onclick = () => setTelemetryExpanded(true);
+document.getElementById('btn-close-telemetry').onclick = () => setTelemetryExpanded(false);
+
+document.querySelectorAll('.full-track-btn').forEach((btn) => {
+  btn.onclick = () => {
+    activeTrackId = btn.dataset.fulltrack;
+    updateTrackPills();
+    updateAll();
+  };
+});
+
+document.querySelectorAll('.bot-mode-btn').forEach((btn) => {
+  btn.onclick = () => {
+    if (btn.dataset.botmode === 'delta' && !refResult) return;
+    fullBottomMode = btn.dataset.botmode;
+    updateAll();
+  };
+});
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && telemetryExpanded) {
+    setTelemetryExpanded(false);
+  }
+});
 
 function triggerStepExport(includeDomain) {
   const statusEl = document.getElementById('export-status');
@@ -903,5 +1143,7 @@ modal.onclick = (e) => { if (e.target === modal) modal.classList.add('hidden'); 
 
 renderPresetButtons();
 renderScenarioButtons();
+renderDrivingStyleButtons();
+syncLockRefButtons();
 syncInputsFromState();
 updateAll();

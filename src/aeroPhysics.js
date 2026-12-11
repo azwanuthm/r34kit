@@ -1,5 +1,5 @@
-// Enjin Fizik Kuasi-3D Berganding v19 — 5 Bidang In Tandem + Amaran Kontekstual + Naratif Sebab-Akibat (BNR34 GT3)
-import { CAR_SPECS, WING_PROFILES, PRESETS } from './presets.js';
+// Enjin Fizik Kuasi-3D Berganding v20 — 5 Bidang In Tandem + Amaran Kontekstual + Naratif Sebab-Akibat (BNR34 GT3)
+import { CAR_SPECS, WING_PROFILES, PRESETS, DRIVING_STYLES } from './presets.js';
 
 const RHO = 1.225;  // kg/m^3 (aras laut, 15°C)
 const G = 9.81;     // m/s^2
@@ -82,6 +82,8 @@ export function enforceConstraints(raw) {
   p.absEnabled = Boolean(p.absEnabled ?? CAR_SPECS.defaultAbsEnabled);
   p.lapAutoDrs = Boolean(p.lapAutoDrs ?? CAR_SPECS.defaultLapAutoDrs) && p.wingEnabled;
   p.lapAutoAirbrake = Boolean(p.lapAutoAirbrake ?? CAR_SPECS.defaultLapAutoAirbrake) && p.wingEnabled;
+  const validStyles = ['standard', 'smooth', 'aggressive', 'endurance'];
+  p.drivingStyle = validStyles.includes(p.drivingStyle) ? p.drivingStyle : CAR_SPECS.defaultDrivingStyle;
   p.trackSurface = ['smooth', 'bumpy', 'wet'].includes(p.trackSurface) ? p.trackSurface : 'bumpy';
 
   return p;
@@ -962,7 +964,7 @@ export function formatLapTime(sec) {
  * Interpolasi linear telemetri surihan litar pada sebarang jarak s (meter)
  */
 export function interpTraceAtS(trace, sTarget) {
-  if (!trace || trace.length === 0) return { s: 0, vKmh: 0, t: 0, phase: 'accel', label: '' };
+  if (!trace || trace.length === 0) return { s: 0, vKmh: 0, t: 0, axG: 0, phase: 'accel', label: '' };
   if (sTarget <= trace[0].s) return trace[0];
   const last = trace[trace.length - 1];
   if (sTarget >= last.s) return last;
@@ -982,6 +984,7 @@ export function interpTraceAtS(trace, sTarget) {
     s: sTarget,
     vKmh: a.vKmh + f * (b.vKmh - a.vKmh),
     t: a.t + f * (b.t - a.t),
+    axG: (a.axG || 0) + f * ((b.axG || 0) - (a.axG || 0)),
     phase: f < 0.5 ? a.phase : b.phase,
     label: f < 0.5 ? a.label : b.label
   };
@@ -1001,7 +1004,7 @@ function computeFourWheelCornerAccel(v, p, veh) {
   const fzR_tot = Math.max(600, Wr + dfTot * (1 - veh.aeroFrontFrac));
 
   const wHi = clamp((v * 3.6 - 80) / 120, 0, 1);
-  const eff = (1 - wHi) * veh.effLow + wHi * veh.effHigh;
+  const eff = ((1 - wHi) * veh.effLow + wHi * veh.effHigh) * (veh.gripMult || 1.0);
 
   let ayG = 1.5;
   for (let k = 0; k < 3; k++) {
@@ -1021,57 +1024,119 @@ function computeFourWheelCornerAccel(v, p, veh) {
 }
 
 /**
- * Penyelesai Masa Pusingan & Surihan Halaju 3-Fasa v(s) (Forward-Backward Spatial Integration, ds = 5 m)
- * Menggunakan sifat 4-roda sebenar (Cd, Cdf, LLTD ARB, Pacejka MF 5.2, pematuhan suspensi, brek/ABS & ATTESA AWD).
+ * Penyelesai Masa Pusingan & Surihan Halaju 4-Fasa v(s) (Forward-Backward Spatial Integration, ds = 5 m) — v20
+ * Merangkumi 4 Profil Gaya Pemanduan (Piawai, Mengalir U-Line, Brek Lewat V-Line, Endurance Lift & Coast),
+ * profil pecutan membujur a_x(s), serta pengiraan Kerja Brek (MJ) & Tenaga Enjin (MJ).
  */
-function simulateSingleCircuit(circuit, p, veh) {
+function simulateSingleCircuit(circuit, p, vehBase) {
   const M = CAR_SPECS.mass_kg;
   const W = M * G;
   const A_ref = CAR_SPECS.frontalArea_m2;
   const P_wheel = CAR_SPECS.enginePower_W * CAR_SPECS.drivetrainEff;
   const Crr = CAR_SPECS.rollingResistance;
-  const {
-    Cd, Cdf, CdDrs, CdfDrs, CdAir, CdfAir,
-    autoDrs, autoAirbrake, awdEff, brkEff, brkEffAir
-  } = veh;
   const drsMinMs = 160 / 3.6;
 
+  const style = p.drivingStyle || 'standard';
+  const isWet = p.trackSurface === 'wet';
+  const veh = { ...vehBase, gripMult: 1.0 };
+
+  let brkEff = vehBase.brkEff;
+  let brkEffAir = vehBase.brkEffAir;
+  let awdEff = vehBase.awdEff;
+  let coastTargetM = 0;
+  let aggressiveLockupPenalty = false;
+
+  if (style === 'smooth') {
+    // Mengalir (U-Line): membrek lembut & awal (memaafkan tanpa ABS), mengekalkan cengkaman di selekoh mengalir & litar basah
+    veh.gripMult = isWet ? 1.032 : 1.005;
+    brkEff = Math.max(brkEff, 0.91) * 0.90;
+    brkEffAir = Math.min(1.0, brkEff + 0.025);
+    awdEff = awdEff * 0.97;
+  } else if (style === 'aggressive') {
+    // Brek Lewat (V-Line): ganjaran jika ABS ON atau bias tepat; penalti tajam jika ABS OFF + bias lari!
+    if (p.absEnabled || vehBase.biasErrLap <= 3.5) {
+      brkEff = Math.min(1.06, brkEff * 1.06);
+      brkEffAir = Math.min(1.08, brkEffAir * 1.06);
+    } else {
+      aggressiveLockupPenalty = true;
+      const lockFactor = Math.max(0.70, 0.83 - (vehBase.biasErrLap - 3.5) * 0.015);
+      brkEff = Math.max(0.70, brkEff * lockFactor);
+      brkEffAir = Math.min(1.0, brkEff + 0.025);
+    }
+    if (vehBase.kus200Lap < -0.02) veh.gripMult *= 0.96;
+    awdEff = Math.min(1.06, awdEff * 1.06);
+    veh.gripMult *= (isWet ? 0.945 : 0.992);
+  } else if (style === 'endurance') {
+    // Endurance (Lift & Coast): lepas gas 155 m sebelum zon brek pada lurus >= 360 m & pandu 97.5% had tayar
+    veh.gripMult = 0.975;
+    brkEff = brkEff * 0.93;
+    brkEffAir = Math.min(1.0, brkEff + 0.025);
+    coastTargetM = 155;
+  }
+
+  // Geometri laluan efektif mengikut gaya pemanduan (mengekalkan jumlah jarak litar 100.0% tepat!)
+  const effSegments = circuit.segments.map((seg) => {
+    let rEff = seg.R;
+    let dArc = 0;
+    if (style === 'smooth') {
+      if (seg.R >= 80) rEff = seg.R * 1.045;
+      else if (seg.R >= 45) rEff = seg.R * 1.018;
+      else { rEff = seg.R * 0.992; dArc = seg.arc * 0.03; }
+    } else if (style === 'aggressive') {
+      if (seg.R < 45) { rEff = seg.R * 0.965; dArc = -seg.arc * 0.11; }
+      else if (seg.R < 80) { rEff = seg.R * 0.985; dArc = -seg.arc * 0.05; }
+      else { rEff = seg.R * 0.968; }
+    }
+    return {
+      ...seg,
+      R_eff: rEff,
+      arc_eff: seg.arc + dArc,
+      straight_eff: seg.straight - dArc
+    };
+  });
+
+  const { Cd, Cdf, CdDrs, CdfDrs, CdAir, CdfAir, autoDrs, autoAirbrake } = veh;
+
   // Langkah A: Halaju maksimum setiap selekoh v_c,i menggunakan cengkaman sisi 4-roda LLTD (5 lelaran)
-  const vCorners = circuit.segments.map((seg) => {
-    let v = Math.sqrt(Math.max(0.5, 1.35 * G * seg.R));
+  const vCorners = effSegments.map((seg) => {
+    let v = Math.sqrt(Math.max(0.5, 1.35 * G * seg.R_eff));
     for (let iter = 0; iter < 5; iter++) {
       const aLat = computeFourWheelCornerAccel(v, p, veh);
-      v = Math.sqrt(Math.max(4.0, aLat * seg.R));
+      v = Math.sqrt(Math.max(4.0, aLat * seg.R_eff));
     }
     return v;
   });
 
   let accelSec = 0;
+  let coastSec = 0;
   let brakeSec = 0;
   let cornerSec = 0;
+  let brakeEnergyJ = 0;
+  let engineEnergyJ = 0;
   let vPeakMs = 0;
   let vPeakS = 0;
   let sCum = 0;
   let tCum = 0;
 
-  const nSeg = circuit.segments.length;
+  const nSeg = effSegments.length;
   const rawTrace = [];
   const landmarks = [];
 
-  // Putar urutan gelung: mula pada Lurus Utama (segmen nSeg-1 -> Selekoh 0 -> ... -> Selekoh nSeg-1)
+  // Putar urutan gelung: mula tepat pada Lurus Utama (segmen nSeg-1 -> Selekoh 0 -> ... -> Selekoh nSeg-1)
   for (let idx = 0; idx < nSeg; idx++) {
     const prevIdx = (idx - 1 + nSeg) % nSeg;
-    const straightSeg = circuit.segments[prevIdx];
-    const cornerSeg = circuit.segments[idx];
+    const straightSeg = effSegments[prevIdx];
+    const cornerSeg = effSegments[idx];
     const vStart = vCorners[prevIdx];
     const vEnd = vCorners[idx];
 
-    const steps = Math.max(8, Math.round(straightSeg.straight / 5));
-    const ds = straightSeg.straight / steps;
+    const Ls = straightSeg.straight_eff;
+    const steps = Math.max(8, Math.round(Ls / 5));
+    const ds = Ls / steps;
     const vFwd = new Float64Array(steps + 1);
     const vBwd = new Float64Array(steps + 1);
 
-    // Forward Pass (Pecutan — Auto-DRS hanya dibuka di laluan lurus apabila v >= 160 km/j!)
+    // Forward Pass (Pecutan — Auto-DRS dibuka di laluan lurus apabila v >= 160 km/j)
     vFwd[0] = vStart;
     for (let k = 0; k < steps; k++) {
       const v = Math.max(5.0, vFwd[k]);
@@ -1087,7 +1152,7 @@ function simulateSingleCircuit(circuit, p, veh) {
       vFwd[k + 1] = Math.sqrt(v * v + 2 * aAcc * ds);
     }
 
-    // Backward Pass (Zon Brek Automatik — Auto-Airbrake hanya diaktifkan semasa membrek!)
+    // Backward Pass (Zon Brek Automatik — Auto-Airbrake aktif semasa membrek)
     vBwd[steps] = vEnd;
     for (let k = steps; k > 0; k--) {
       const v = Math.max(5.0, vBwd[k]);
@@ -1100,47 +1165,105 @@ function simulateSingleCircuit(circuit, p, veh) {
       vBwd[k - 1] = Math.sqrt(v * v + 2 * aBrk * ds);
     }
 
-    if (idx === 0) {
-      const v0Init = Math.min(vFwd[0], vBwd[0]);
-      rawTrace.push({ s: 0, vKmh: v0Init * 3.6, t: 0, phase: 'accel', label: straightSeg.sName });
+    // Fasa ke-4: Endurance Lift & Coast pada laluan lurus >= 360 m
+    let vCoast = null;
+    let kCoastStart = steps + 1;
+    if (coastTargetM > 1 && Ls >= 360) {
+      let kBrk0 = steps;
+      for (let k = 0; k <= steps; k++) {
+        if (vBwd[k] <= vFwd[k]) {
+          kBrk0 = k;
+          break;
+        }
+      }
+      const coastDist = Math.min(coastTargetM, Ls * 0.32);
+      const coastSteps = Math.round(coastDist / ds);
+      kCoastStart = Math.max(4, kBrk0 - coastSteps);
+      vCoast = new Float64Array(vFwd);
+      for (let k = kCoastStart; k < steps; k++) {
+        const v = Math.max(5.0, vCoast[k]);
+        const q = 0.5 * RHO * v * v;
+        const df = q * A_ref * Cdf;
+        const drag = q * A_ref * Cd;
+        const fz = Math.max(2000, W + df);
+        const aCoast = -(drag + Crr * fz) / M;
+        vCoast[k + 1] = Math.sqrt(Math.max(25.0, v * v + 2 * aCoast * ds));
+      }
     }
 
-    // Gabungan Profil Halaju Sebenar: v_k = min(v_fwd, v_bwd) + pengelasan fasa Pecut vs Brek
+    if (idx === 0) {
+      const v0Init = Math.min(vCoast ? vCoast[0] : vFwd[0], vBwd[0]);
+      rawTrace.push({ s: 0, vKmh: v0Init * 3.6, t: 0, axG: 0.4, phase: 'accel', label: straightSeg.sName });
+    }
+
+    // Gabungan Profil Halaju Sebenar + Pengelasan 4 Fasa + Kerja Brek & Tenaga Enjin
     for (let k = 0; k < steps; k++) {
-      const v0 = Math.min(vFwd[k], vBwd[k]);
-      const v1 = Math.min(vFwd[k + 1], vBwd[k + 1]);
-      const dt = ds / Math.max(1.0, 0.5 * (v0 + v1));
-      const isBraking = vBwd[k + 1] < vFwd[k + 1] && v1 < v0 - 0.02;
-      const phase = isBraking ? 'brake' : 'accel';
-      if (isBraking) brakeSec += dt;
-      else accelSec += dt;
+      const vf0 = vCoast ? vCoast[k] : vFwd[k];
+      const vf1 = vCoast ? vCoast[k + 1] : vFwd[k + 1];
+      const v0 = Math.min(vf0, vBwd[k]);
+      const v1 = Math.min(vf1, vBwd[k + 1]);
+      const vm = Math.max(1.0, 0.5 * (v0 + v1));
+      const dt = ds / vm;
+      const aNetMs2 = (v1 * v1 - v0 * v0) / (2 * ds);
+      const axG = aNetMs2 / G;
+
+      const isBraking = vBwd[k + 1] < vf1 && v1 < v0 - 0.02;
+      const isCoasting = !isBraking && vCoast !== null && k >= kCoastStart;
+      const phase = isBraking ? 'brake' : isCoasting ? 'coast' : 'accel';
+
+      const q = 0.5 * RHO * vm * vm;
+      const drsOn = !isBraking && !isCoasting && autoDrs && vm >= drsMinMs;
+      const cdNow = isBraking && autoAirbrake ? CdAir : drsOn ? CdDrs : Cd;
+      const cdfNow = isBraking && autoAirbrake ? CdfAir : drsOn ? CdfDrs : Cdf;
+      const fz = Math.max(2000, W + q * A_ref * cdfNow);
+      const fRes = q * A_ref * cdNow + Crr * fz;
+
+      if (isBraking) {
+        brakeSec += dt;
+        brakeEnergyJ += Math.max(0, M * Math.abs(aNetMs2) - fRes) * ds;
+      } else if (isCoasting) {
+        coastSec += dt;
+      } else {
+        accelSec += dt;
+        const muX = pacejkaTireProps(fz / 4, p.trackSurface).muX;
+        const fDrive = Math.min(P_wheel / vm, muX * fz * awdEff);
+        engineEnergyJ += fDrive * ds;
+      }
 
       if (v0 > vPeakMs) { vPeakMs = v0; vPeakS = sCum; }
       sCum += ds;
       tCum += dt;
       if (v1 > vPeakMs) { vPeakMs = v1; vPeakS = sCum; }
 
-      const segLbl = isBraking ? `Brek ${cornerSeg.cName}` : straightSeg.sName;
-      rawTrace.push({ s: sCum, vKmh: v1 * 3.6, t: tCum, phase, label: segLbl });
+      const segLbl = isBraking
+        ? `Brek ${cornerSeg.cName}`
+        : isCoasting
+        ? `Luncur → ${cornerSeg.cName}`
+        : straightSeg.sName;
+      rawTrace.push({ s: sCum, vKmh: v1 * 3.6, t: tCum, axG, phase, label: segLbl });
     }
 
-    // Segmen Selekoh (Apex Plateau)
+    // Segmen Selekoh (Apex)
     const vc = vCorners[idx];
     if (vc > vPeakMs) { vPeakMs = vc; vPeakS = sCum; }
-    landmarks.push({ s: sCum + cornerSeg.arc * 0.5, name: cornerSeg.cName, shortMark: Boolean(cornerSeg.shortMark) });
+    landmarks.push({ s: sCum + cornerSeg.arc_eff * 0.5, name: cornerSeg.cName, shortMark: Boolean(cornerSeg.shortMark) });
+
+    const qC = 0.5 * RHO * vc * vc;
+    const fzC = Math.max(2000, W + qC * A_ref * Cdf);
+    engineEnergyJ += (qC * A_ref * Cd + Crr * fzC) * cornerSeg.arc_eff;
 
     const cSteps = 4;
-    const cDs = cornerSeg.arc / cSteps;
+    const cDs = cornerSeg.arc_eff / cSteps;
     for (let ck = 0; ck < cSteps; ck++) {
       const dt = cDs / vc;
       cornerSec += dt;
       sCum += cDs;
       tCum += dt;
-      rawTrace.push({ s: sCum, vKmh: vc * 3.6, t: tCum, phase: 'corner', label: cornerSeg.cName });
+      rawTrace.push({ s: sCum, vKmh: vc * 3.6, t: tCum, axG: 0.0, phase: 'corner', label: cornerSeg.cName });
     }
   }
 
-  // Persampelan pintar (~160-190 titik): kekalkan 100% bucu peralihan fasa (titik brek/masuk/keluar) & puncak
+  // Persampelan pintar (~170-210 titik): kekalkan 100% bucu peralihan 4 fasa & puncak
   const trace = [rawTrace[0]];
   let lastSavedS = 0;
   for (let i = 1; i < rawTrace.length - 1; i++) {
@@ -1149,15 +1272,17 @@ function simulateSingleCircuit(circuit, p, veh) {
     const next = rawTrace[i + 1];
     const isTransition = cur.phase !== prev.phase || cur.phase !== next.phase;
     const isLocalPeak = cur.vKmh >= prev.vKmh && cur.vKmh > next.vKmh;
-    if (isTransition || isLocalPeak || (cur.s - lastSavedS >= 28)) {
+    if (isTransition || isLocalPeak || (cur.s - lastSavedS >= 26)) {
       trace.push(cur);
       lastSavedS = cur.s;
     }
   }
   trace.push(rawTrace[rawTrace.length - 1]);
 
-  const straightSec = accelSec + brakeSec;
+  const straightSec = accelSec + coastSec + brakeSec;
   const totalSec = cornerSec + straightSec;
+  const brakeEnergyMJ = brakeEnergyJ / 1e6;
+  const engineEnergyMJ = engineEnergyJ / 1e6;
 
   // Kira masa 3 Sektor (S1, S2, S3) tepat pada 1/3 dan 2/3 jarak litar
   const tS1End = interpTraceAtS(rawTrace, circuit.lengthM / 3).t;
@@ -1170,30 +1295,40 @@ function simulateSingleCircuit(circuit, p, veh) {
 
   const phaseTimes = {
     accelSec,
+    coastSec,
     brakeSec,
     cornerSec,
     accelPct: (accelSec / Math.max(1e-6, totalSec)) * 100,
+    coastPct: (coastSec / Math.max(1e-6, totalSec)) * 100,
     brakePct: (brakeSec / Math.max(1e-6, totalSec)) * 100,
     cornerPct: (cornerSec / Math.max(1e-6, totalSec)) * 100
   };
 
-  // Nasihat Jurutera Litar khusus bagi karakter litar ini
+  // Nasihat Jurutera Litar peka Gaya Pemanduan + Litar + Perkakasan!
   const vPeakKmh = vPeakMs * 3.6;
   let advice = '';
-  if (p.trackSurface === 'wet') {
-    advice = `Litar ${circuit.shortName} Basah (μ×0.65): cengkaman mekanikal susut 35%. Tambah sudut sayap/diffuser (Tab 1), lembutkan ARB/spring, dan naikkan ATTESA ke ~40:60 (Tab 2) untuk memotong masa selekoh (${phaseTimes.cornerSec.toFixed(1)}s).`;
+  if (style === 'aggressive' && aggressiveLockupPenalty) {
+    advice = `AMARAN GAYA BREK LEWAT: Menekan brek lewat dengan ABS: OFF dan ralat Brake Bias ${vehBase.biasErrLap.toFixed(1)}% menyebabkan tayar mudah terkunci! Hidupkan Motorsport ABS atau laraskan Brake Bias di Tab 2 (Casis) untuk membuka potensi sebenar V-Line.`;
+  } else if (style === 'endurance') {
+    advice = `Mod Endurance (Lift & Coast): kereta meluncur ${coastSec.toFixed(1)}s sepusingan (${phaseTimes.coastPct.toFixed(0)}%) sebelum zon brek, menurunkan beban haba brek kepada ${brakeEnergyMJ.toFixed(1)} MJ dan tenaga enjin kepada ${engineEnergyMJ.toFixed(1)} MJ. Gunakan Kunci (A) untuk melihat penjimatan % berbanding Piawai GT3!`;
+  } else if (p.trackSurface === 'wet') {
+    advice = style === 'smooth'
+      ? `Pilihan tepat di ${circuit.shortName} Basah: gaya Mengalir (U-Line) melindungi cengkaman tayar basah (μ×0.65). Tambah downforce (Tab 1) & ATTESA ~40:60 (Tab 2) untuk prestasi optimum.`
+      : `Litar ${circuit.shortName} Basah (μ×0.65): cengkaman susut 35%. Cuba tukar ke gaya Mengalir (U-Line), tambah sudut sayap (Tab 1), dan naikkan ATTESA ke ~40:60 (Tab 2).`;
+  } else if (circuit.id === 'suzuka') {
+    advice = style === 'aggressive'
+      ? `Di Suzuka (33% selekoh laju: Esses, Spoon, 130R), gaya Brek Lewat (V-Line) mengorbankan kelajuan mengalir di selekoh pantas. Cuba bandingkan dengan gaya Mengalir (U-Line) menggunakan Kunci (A)!`
+      : Cdf < 0.80
+      ? `Suzuka mempunyai 33% selekoh laju — C_DF semasa (${Cdf.toFixed(2)}) agak rendah (${cornerSec.toFixed(1)}s di selekoh). Tambah downforce lantai/sayap di Tab 1 untuk memotong masa pusingan.`
+      : `Downforce (${Cdf.toFixed(2)}) dan gaya ${DRIVING_STYLES[style].shortTag} sesuai di rangkaian selekoh Suzuka (${cornerSec.toFixed(1)}s). Buka Telemetri Penuh untuk meneliti Sektor 1–3.`;
   } else if (circuit.id === 'fuji') {
     advice = Cd > 0.38
       ? `Di lurus 1.48 km Fuji, seretan tinggi (C_D ${Cd.toFixed(3)}) mengekang V_peak pada ${vPeakKmh.toFixed(0)} km/j. Cuba turunkan sudut Rear Wing (Tab 1)${!autoDrs && p.wingEnabled ? ' atau hidupkan Auto-DRS' : ''} untuk menambah kelajuan Sektor 1.`
-      : `Seretan rendah (C_D ${Cd.toFixed(3)}) melonjakkan V_peak Fuji ke ${vPeakKmh.toFixed(0)} km/j. Pantau masa Sektor 3 (${sectors[2].sec.toFixed(2)}s) agar tidak terlalu banyak kehilangan cengkaman selekoh.`;
-  } else if (circuit.id === 'suzuka') {
-    advice = Cdf < 0.80
-      ? `Suzuka mempunyai 33% selekoh laju (Esses, Spoon, 130R) — C_DF semasa (${Cdf.toFixed(2)}) agak rendah (${phaseTimes.cornerSec.toFixed(1)}s di selekoh). Tambah downforce lantai/sayap di Tab 1 untuk memotong masa pusingan.`
-      : `Downforce tinggi (C_DF ${Cdf.toFixed(2)}) menyerlah di rangkaian selekoh Suzuka (${phaseTimes.cornerSec.toFixed(1)}s). Pastikan ARB di Tab 2 seimbang supaya tayar luar tidak kehilangan cengkaman melalui load sensitivity.`;
+      : `Seretan rendah (C_D ${Cd.toFixed(3)}) melonjakkan V_peak Fuji ke ${vPeakKmh.toFixed(0)} km/j (Kerja brek ${brakeEnergyMJ.toFixed(1)} MJ). Cuba uji Brek Lewat (V-Line) dengan ABS: ON atau Endurance untuk melihat perbandingan haba brek.`;
   } else {
     advice = !p.absEnabled && brkEff < 0.92
-      ? `Sepang sarat dengan zon brek keras (T1, T9, T15 — ${phaseTimes.brakeSec.toFixed(1)}s membrek). Hidupkan Motorsport ABS atau laraskan Brake Bias di Tab 2 (Casis) untuk memendekkan jarak brek.`
-      : `Sepang menuntut keseimbangan antara lurus panjang (${vPeakKmh.toFixed(0)} km/j) dan selekoh mengalir (${phaseTimes.cornerSec.toFixed(1)}s). Gunakan Kunci (A) untuk menguji impak Auto-DRS & Auto-Airbrake pada lengkung Δt(s).`;
+      ? `Sepang sarat dengan zon brek keras (T1, T9, T15 — ${brakeSec.toFixed(1)}s membrek, ${brakeEnergyMJ.toFixed(1)} MJ). Hidupkan Motorsport ABS atau laraskan Brake Bias di Tab 2 (Casis).`
+      : `Sepang menuntut keseimbangan antara lurus panjang (${vPeakKmh.toFixed(0)} km/j) dan hairpin T1/T9/T15 (${cornerSec.toFixed(1)}s). Klik "⤢ Telemetri Penuh" untuk membandingkan gaya V-Line vs U-Line secara layar lebar.`;
   }
 
   return {
@@ -1201,6 +1336,8 @@ function simulateSingleCircuit(circuit, p, veh) {
     name: circuit.name,
     shortName: circuit.shortName,
     styleLabel: circuit.styleLabel,
+    drivingStyle: style,
+    drivingStyleLabel: DRIVING_STYLES[style]?.shortTag || 'Piawai GT3',
     profileDesc: circuit.profileDesc || '',
     lengthM: circuit.lengthM,
     cornerSharePct: circuit.cornerSharePct,
@@ -1209,6 +1346,8 @@ function simulateSingleCircuit(circuit, p, veh) {
     straightSec,
     vPeakKmh,
     vPeakS,
+    brakeEnergyMJ,
+    engineEnergyMJ,
     formatted: formatLapTime(totalSec),
     phaseTimes,
     sectors,
@@ -1477,7 +1616,9 @@ export function solveCarAero(rawParams, options = {}) {
       effHigh: lapBalEff * highSpeedMechEff * osStabilityPen,
       awdEff: awdEffLap,
       brkEff: brkEffLap,
-      brkEffAir: brkEffAirLap
+      brkEffAir: brkEffAirLap,
+      biasErrLap,
+      kus200Lap
     });
   }
 
